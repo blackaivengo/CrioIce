@@ -17,6 +17,7 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
     private readonly SemaphoreSlim _poke = new(0);
     private CrioIceClient? _client;
     private ProcessInventory? _local;
+    private ThreatDataStore? _localThreats;
     private volatile DataMode _mode = mode;
     private bool _started;
 
@@ -26,6 +27,9 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
     public DataMode Mode => _mode;
 
     public Inventory Inventory { get; private set; } = Inventory.Empty;
+
+    /// <summary>The threat data the source uses; null when none is installed (or the source does not say).</summary>
+    public ThreatDataInfo? ThreatData { get; private set; }
 
     /// <summary>The source answered the last fetch.</summary>
     public bool Connected { get; private set; }
@@ -71,7 +75,7 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
         {
             while (!token.IsCancellationRequested)
             {
-                var (connected, inventory) = Fetch();
+                var (connected, inventory, threatData) = Fetch();
                 _ = dispatcher.BeginInvoke(() =>
                 {
                     Connected = connected;
@@ -79,6 +83,7 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
                     if (inventory is not null)
                     {
                         Inventory = inventory;
+                        ThreatData = threatData;
                     }
 
                     Updated?.Invoke(this, EventArgs.Empty);
@@ -97,34 +102,38 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
         }
     }
 
-    private (bool Connected, Inventory? Inventory) Fetch()
+    private (bool Connected, Inventory? Inventory, ThreatDataInfo? ThreatData) Fetch()
     {
         try
         {
             switch (_mode)
             {
                 case DataMode.Sample:
-                    return (true, SampleData.Create());
+                    return (true, SampleData.Create(), null);
 
                 case DataMode.Local:
-                    _local ??= LocalInspection.Create().Inventory;
-                    return (true, _local.Build(DateTime.UtcNow));
+                    if (_local is null)
+                    {
+                        (_local, _, _localThreats) = LocalInspection.Create();
+                    }
+
+                    return (true, _local.Build(DateTime.UtcNow), _localThreats is { Current.IsEmpty: false } ? _localThreats.Current.Info : null);
 
                 default:
                     _client ??= CrioIceClient.TryConnect(timeoutMs: 800);
                     if (_client is null)
                     {
-                        return (false, null);
+                        return (false, null, null);
                     }
 
                     var list = _client.Send(new ApiRequest(ApiCommands.List));
                     var status = _client.Send(new ApiRequest(ApiCommands.Status));
                     if (!list.Ok || list.Processes is null || status.Status is null)
                     {
-                        return (false, null);
+                        return (false, null, null);
                     }
 
-                    return (true, new Inventory(list.Processes, status.Status.LastScanUtc ?? DateTime.MinValue, status.Status.ScanMs));
+                    return (true, new Inventory(list.Processes, status.Status.LastScanUtc ?? DateTime.MinValue, status.Status.ScanMs), status.Status.ThreatData);
             }
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
@@ -132,7 +141,7 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
             // The service went away mid-answer: connect again at the next turn.
             _client?.Dispose();
             _client = null;
-            return (false, null);
+            return (false, null, null);
         }
     }
 }

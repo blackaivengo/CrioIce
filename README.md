@@ -8,8 +8,8 @@ CrioIce is the "ice" to [CrioFire Private Firewall](https://github.com/blackaive
 "fire": a separate product on the same stack (C#, .NET 10, x64 and ARM64, Windows 10 and later,
 Windows Server included).
 
-> **Status: phase 2 of 6, in development.** So far CrioIce reads and judges; it does not block,
-> stop or quarantine anything yet, and it has no threat database yet. Do not rely on it as
+> **Status: phase 3 of 6, in development.** CrioIce reads and judges, and you can end a process
+> from the app. It does not block or quarantine by itself yet, and its threat data is only starting. Do not rely on it as
 > protection. See [the roadmap](#roadmap).
 
 ## What it does so far
@@ -29,7 +29,7 @@ Windows Server included).
   | Signed, unknown publisher | Validly signed, but CrioIce has no rating for the publisher yet |
   | Unsigned | No valid signature |
   | Suspicious | Something is wrong: a tampered or revoked signature, a Windows program's name in the wrong place, a program file that is gone |
-  | Malicious | Known bad. Needs the threat database (phase 3) |
+  | Malicious | Known bad: the file or its signing certificate is in CrioSoft's signed threat data |
 
 - A command line tool (`crioice.exe`) shows the result. It talks to the service over a local
   named pipe (`\\.\pipe\crioice`) and needs no administrator rights.
@@ -52,7 +52,8 @@ cannot read other accounts' processes and lists them as "Not inspected".
 
 `crioice-ui.exe` shows the same inventory with a dashboard (how the PC looks, a count per
 verdict, what to look at first), a process list with filters, search and a parent-child tree,
-and a details window per process. It follows Windows' light or dark setting, with a switch in
+and a details window per process. You can end a process from its details window or by
+right-clicking it; CrioIce asks first, and never ends Windows' own critical processes. It follows Windows' light or dark setting, with a switch in
 the top right corner. If the service is not running it says so and offers to inspect directly.
 Start it with `--local` to inspect directly from the start, or `--sample` to see made-up
 processes covering every verdict.
@@ -112,13 +113,15 @@ ordinary user the command lines of other accounts' processes (Windows does not e
 | `src/CrioIce.Service` | `crioice-svc.exe`, the Windows service |
 | `src/CrioIce.Cli` | `crioice.exe`, the command line |
 | `src/CrioIce.App` | `crioice-ui.exe`, the desktop app: dashboard, process list and tree, process details |
+| `tools/CrioIce.DataTool` | `crioice-data.exe`, CrioSoft's tool that builds and signs threat-data packages (not shipped) |
+| `threat-data` | The source lists of the threat data, and the license status of each source |
 | `tests/CrioIce.Tests` | Unit tests, and read-only tests against the real Windows they run on |
 
 ## Roadmap
 
 1. **Inventory** (done): service, local API, process snapshot, hashing, signature and origin checks, six verdicts, command line.
-2. **See it** (this phase): the desktop app with dashboard, process list and tree, process details.
-3. **Threat data**: signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
+2. **See it** (done): the desktop app with dashboard, process list and tree, process details.
+3. **Threat data** (this phase; the signed package, matching and tool are in, feeds and updater follow): signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
 4. **Behaviour**: real-time events, heuristics engine, alerts.
 5. **Response**: suspend, terminate, quarantine, block and allow; tamper protection; the link with CrioFire.
 6. **Ship**: vulnerable-software check, reports, localization, installer, security audit, signed alpha.

@@ -9,16 +9,22 @@ namespace CrioIce.Core;
 /// </summary>
 public static class LocalInspection
 {
-    /// <summary>An inventory builder for the current user, and that user as an API client.</summary>
-    public static (ProcessInventory Inventory, ApiClient Client) Create()
+    /// <summary>
+    /// An inventory builder for the current user, that user as an API client, and the installed
+    /// threat data (verified like the service verifies it; empty when none is installed).
+    /// </summary>
+    public static (ProcessInventory Inventory, ApiClient Client, ThreatDataStore Threats) Create()
     {
         using var identity = WindowsIdentity.GetCurrent();
         var elevated = identity.IsSystem || new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        using var key = ThreatDataKey.Publisher();
+        var threats = new ThreatDataStore(key);
+        threats.TryLoad(ThreatDataStore.DefaultFile);
         var inventory = new ProcessInventory(
             new WindowsProcessSource(),
             new FileInspector(new AuthenticodeSignatures()),
             new LocationClassifier(KnownFolders.Current()),
-            new TrustClassifier(TrustedPublishers.Default, fullRights: elevated));
-        return (inventory, new ApiClient(elevated, identity.User?.Value));
+            new TrustClassifier(TrustedPublishers.Default, fullRights: elevated, threats));
+        return (inventory, new ApiClient(elevated, identity.User?.Value), threats);
     }
 }

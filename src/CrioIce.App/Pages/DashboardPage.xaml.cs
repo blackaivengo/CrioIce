@@ -17,6 +17,7 @@ public partial class DashboardPage : UserControl
     {
         InitializeComponent();
         _window = window;
+        ProcessMenu.Attach(AttentionList, window);
 
         // The short list never scrolls by itself: let the mouse wheel over it scroll the page.
         AttentionList.PreviewMouseWheel += (_, e) =>
@@ -28,6 +29,12 @@ public partial class DashboardPage : UserControl
 
     internal void Show(Inventory inventory, bool loaded)
     {
+        ThreatDataText.Text = _window.Model.Mode == DataMode.Sample ? "Threat data: sample."
+            : _window.Model.ThreatData is not { } data ? "Threat data: none installed yet, so known malware is not recognised by its fingerprint."
+            : DateTime.UtcNow - data.BuiltUtc > TimeSpan.FromDays(7)
+                ? $"Threat data: version {data.Version} of {data.BuiltUtc.ToLocalTime():d} with {data.MalwareHashes:N0} known-malware fingerprints. It is more than 7 days old."
+                : $"Threat data: version {data.Version} of {data.BuiltUtc.ToLocalTime():d} with {data.MalwareHashes:N0} known-malware fingerprints.";
+
         var counts = inventory.Processes.Where(p => p.Verdict is not null).GroupBy(p => p.Verdict!.Value).ToDictionary(g => g.Key, g => g.Count());
         int Count(Verdict verdict) => counts.GetValueOrDefault(verdict);
 

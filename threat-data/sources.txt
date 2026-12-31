@@ -1,0 +1,2 @@
+# name | license | url
+CrioSoft curated list | CrioSoft LLC | https://crioice.net

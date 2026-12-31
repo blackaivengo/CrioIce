@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Windows;
@@ -82,7 +81,12 @@ public partial class ProcessDetailsWindow : Window
         Family(parent, children);
 
         CopyHashButton.IsEnabled = file?.Sha256 is not null;
-        OpenFolderButton.IsEnabled = file is { Exists: true };
+        OpenFolderButton.IsEnabled = ProcessActions.CanShowInFolder(process);
+        if (ProcessActions.EndRefusal(process, main.Model) is { } refusal)
+        {
+            EndButton.IsEnabled = false;
+            EndButton.ToolTip = refusal;
+        }
     }
 
     private static string ZoneName(int zone) => zone switch
@@ -200,41 +204,17 @@ public partial class ProcessDetailsWindow : Window
     private static string Printable(string value) =>
         value.Any(char.IsControl) ? string.Concat(value.Select(c => char.IsControl(c) ? ' ' : c)) : value;
 
-    private void OnCopyHash(object sender, RoutedEventArgs e) => Copy(_process.File?.Sha256);
+    private void OnCopyHash(object sender, RoutedEventArgs e) => ProcessActions.CopyHash(_process);
 
-    private void OnCopyAll(object sender, RoutedEventArgs e) => Copy(_text.ToString());
+    private void OnCopyAll(object sender, RoutedEventArgs e) => ProcessActions.Copy(_text.ToString());
 
-    private static void Copy(string? text)
+    private void OnOpenFolder(object sender, RoutedEventArgs e) => ProcessActions.ShowInFolder(_process);
+
+    private void OnEnd(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrEmpty(text))
+        if (ProcessActions.End(this, _process, _main.Model))
         {
-            return;
-        }
-
-        try
-        {
-            Clipboard.SetText(text);
-        }
-        catch (System.Runtime.InteropServices.ExternalException)
-        {
-            // Another program holds the clipboard: nothing to do but let the user try again.
-        }
-    }
-
-    private void OnOpenFolder(object sender, RoutedEventArgs e)
-    {
-        // Only for a file that exists, by its full path, handed to Explorer as one argument: never run, only shown.
-        if (_process.File is not { Exists: true, Path: { Length: > 0 } path } || path.Contains('"', StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        try
-        {
-            using var explorer = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false });
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
+            Close();   // what this window describes no longer runs
         }
     }
 

@@ -5,16 +5,19 @@ using CrioIce.Service;
 // crioice-svc.exe: the privileged Windows service (service name "crioice").
 // InventoryWorker lists the running processes, inspects their program files and classifies them;
 // ApiService serves the result on the local API, \\.\pipe\crioice, to crioice.exe and (from
-// phase 2) the app. Phase 1 only reads: nothing here suspends, stops or changes a process.
+// phase 2) the app. ThreatDataWorker loads CrioSoft's signed threat data when it is installed.
+// The service only reads: nothing here suspends, stops or changes a process.
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(options => options.ServiceName = "crioice");
 builder.Services.AddSingleton<InventoryStore>();
-builder.Services.AddSingleton(_ => new ProcessInventory(
+builder.Services.AddSingleton(_ => new ThreatDataStore(ThreatDataKey.Publisher()));
+builder.Services.AddSingleton(services => new ProcessInventory(
     new WindowsProcessSource(),
     new FileInspector(new AuthenticodeSignatures()),
     new LocationClassifier(KnownFolders.Current()),
-    new TrustClassifier(TrustedPublishers.Default, fullRights: true)));
-builder.Services.AddSingleton<ApiHandler>();
+    new TrustClassifier(TrustedPublishers.Default, fullRights: true, services.GetRequiredService<ThreatDataStore>())));
+builder.Services.AddSingleton(services => new ApiHandler(services.GetRequiredService<InventoryStore>(), services.GetRequiredService<ThreatDataStore>()));
+builder.Services.AddHostedService<ThreatDataWorker>();
 builder.Services.AddHostedService<InventoryWorker>();
 builder.Services.AddHostedService<ApiService>();
 

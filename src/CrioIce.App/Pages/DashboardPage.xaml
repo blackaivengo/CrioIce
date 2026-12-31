@@ -79,8 +79,9 @@
         </StackPanel>
       </ContentControl>
 
+      <TextBlock x:Name="ThreatDataText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="4,0,0,6" />
       <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="4,0,0,8"
-                 Text="CrioIce judges each process by its signature, its publisher, where its file is and where it came from. Known-malware data and behaviour analysis arrive in later versions, so a calm dashboard is evidence, not a guarantee." />
+                 Text="CrioIce judges each process by its signature, its publisher, where its file is, where it came from, and its threat data. Behaviour analysis arrives in a later version, so a calm dashboard is evidence, not a guarantee." />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

@@ -19,7 +19,7 @@ public enum Verdict
     /// <summary>Something about the file or its signature is wrong.</summary>
     Suspicious,
 
-    /// <summary>Known bad. Needs the threat database, which arrives in phase 3.</summary>
+    /// <summary>Known bad: the file or its signing certificate is in the threat data.</summary>
     Malicious,
 }
 
@@ -40,6 +40,8 @@ public static class ReasonCodes
     public const string NotInspected = "not-inspected";
     public const string NoImage = "no-image";
     public const string FileMissing = "file-missing";
+    public const string KnownMalware = "known-malware";
+    public const string MalwareSigner = "malware-signer";
     public const string SignatureTampered = "signature-tampered";
     public const string SignatureRevoked = "signature-revoked";
     public const string SignatureDistrusted = "signature-distrusted";
@@ -152,7 +154,8 @@ public static class WindowsNames
 /// True when the reader can open every process (the service, or an elevated administrator).
 /// Without full rights a process that gives no path is "not inspected" rather than suspicious.
 /// </param>
-public sealed class TrustClassifier(TrustedPublishers publishers, bool fullRights = true)
+/// <param name="threats">The threat data; null (or empty) means nothing is known to be malware.</param>
+public sealed class TrustClassifier(TrustedPublishers publishers, bool fullRights = true, IThreatLookup? threats = null)
 {
     public Classification Classify(RawProcess process, FileReport? report, LocationClass location)
     {
@@ -176,6 +179,22 @@ public sealed class TrustClassifier(TrustedPublishers publishers, bool fullRight
         }
 
         var signature = report.Signature;
+
+        // Known bad beats everything else: a match is a fact about this exact file or certificate.
+        if (threats?.Malware(report.File.Sha256) is { } malware)
+        {
+            return Is(Verdict.Malicious, ReasonCodes.KnownMalware, malware.Label.Length > 0
+                ? $"Its file is known malware: {malware.Label}."
+                : "Its file is known malware.");
+        }
+
+        if (threats?.BadSigner(signature.Thumbprint) is { } signer)
+        {
+            return Is(Verdict.Malicious, ReasonCodes.MalwareSigner, signer.Label.Length > 0
+                ? $"Signed with a certificate known to sign malware: {signer.Label}."
+                : "Signed with a certificate known to sign malware.");
+        }
+
         var reasons = new List<Reason>();
         var verdict = signature.State switch
         {

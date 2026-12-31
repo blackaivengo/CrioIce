@@ -127,6 +127,16 @@ internal static class BuildChecks
             list.ItemTemplate?.LoadContent();
         }
 
+        if (root is FrameworkElement { ContextMenu: { } menu })
+        {
+            // A menu is built when it first opens: build it now, so a mistake in its look shows.
+            menu.ApplyTemplate();
+            foreach (var item in menu.Items.OfType<Control>())
+            {
+                item.ApplyTemplate();
+            }
+        }
+
         if (root is ListView { View: GridView view })
         {
             foreach (var column in view.Columns)
