@@ -6,7 +6,7 @@ namespace CrioIce.Service;
 /// Looks at the running kernel drivers when the service starts and every ten minutes after:
 /// drivers change rarely, and each file is inspected once and remembered.
 /// </summary>
-internal sealed partial class DriverWorker(ILogger<DriverWorker> logger, DriverInventory drivers, InventoryStore store) : BackgroundService
+internal sealed partial class DriverWorker(ILogger<DriverWorker> logger, DriverInventory drivers, InventoryStore store, AlertStore alerts) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(10);
 
@@ -19,6 +19,7 @@ internal sealed partial class DriverWorker(ILogger<DriverWorker> logger, DriverI
             {
                 var list = drivers.Build();
                 store.SetDrivers(list);
+                alerts.Consider(list, DateTime.UtcNow);
                 foreach (var driver in list.Where(d => d.Flag is DriverFlag.Vulnerable or DriverFlag.Malicious))
                 {
                     if (reported.Add(driver.File?.Sha256 ?? driver.Name))

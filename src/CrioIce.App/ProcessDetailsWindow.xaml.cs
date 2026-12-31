@@ -39,6 +39,7 @@ public partial class ProcessDetailsWindow : Window
         var file = process.File;
         var signature = process.Signature;
         Section("Process",
+            ("Risk score", process.Risk > 0 ? $"{process.Risk} (from {Heuristics.AlertAt} a process is judged suspicious)" : null),
             ("Path", process.Path),
             ("Command line", process.CommandLine),
             ("Account", process.User ?? process.UserSid),

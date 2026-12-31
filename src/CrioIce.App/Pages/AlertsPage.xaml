@@ -1,0 +1,57 @@
+<UserControl x:Class="CrioIce.App.Pages.AlertsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <DockPanel Margin="0,0,0,14">
+      <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" />
+      <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                 Text="CrioIce raises an alert once for each suspicious or known-malicious process and for each vulnerable driver, the moment it sees it. An alert stays here after the process has ended. Double-click one to open the process." />
+    </DockPanel>
+
+    <ContentControl Grid.Row="1" Style="{StaticResource IceCard}" Padding="22,14,22,18">
+      <Grid>
+        <TextBlock x:Name="Empty" Style="{StaticResource Muted}" Margin="0,12,0,0" Visibility="Collapsed" TextWrapping="Wrap" />
+        <ListView x:Name="Table" SelectionMode="Single" MouseDoubleClick="OnOpen" KeyDown="OnListKey" AutomationProperties.Name="Alerts">
+          <ListView.View>
+            <GridView>
+              <GridViewColumn Header="SEVERITY" Width="120" CellTemplate="{StaticResource VerdictBadge}" />
+              <GridViewColumn Header="WHEN" Width="150">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding When}" Foreground="{DynamicResource Text2Brush}" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="ALERT" Width="300">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" ToolTip="{Binding Everything}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="WHY" Width="460">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Why}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding Everything}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="FILE" Width="460">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Path}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+            </GridView>
+          </ListView.View>
+        </ListView>
+      </Grid>
+    </ContentControl>
+  </Grid>
+</UserControl>

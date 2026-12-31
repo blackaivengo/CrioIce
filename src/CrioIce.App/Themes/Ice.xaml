@@ -5,6 +5,7 @@
   <!-- Icons: 24x24 stroke paths. -->
   <Geometry x:Key="IconProcesses">M9,6 H21 M9,12 H21 M9,18 H21 M4,6 H4.5 M4,12 H4.5 M4,18 H4.5</Geometry>
   <Geometry x:Key="IconDrivers">M7,7 H17 V17 H7 Z M10,3 V7 M14,3 V7 M10,17 V21 M14,17 V21 M3,10 H7 M3,14 H7 M17,10 H21 M17,14 H21</Geometry>
+  <Geometry x:Key="IconAlerts">M6,17 V11 A6,6 0 0 1 18,11 V17 L20,19 H4 Z M10,22 H14</Geometry>
   <Geometry x:Key="IconRefresh">M20,12 A8,8 0 1 1 17.7,6.3 M20,4 V8.5 H15.5</Geometry>
   <!-- The logo: an ice crystal, 40x40. -->
   <Geometry x:Key="LogoCrystal">M20,5 V35 M7,12.5 L33,27.5 M7,27.5 L33,12.5 M20,11 L16,7 M20,11 L24,7 M20,29 L16,33 M20,29 L24,33 M12.2,15.5 L6.8,16.9 M12.2,15.5 L10.7,10.1 M27.8,24.5 L33.2,23.1 M27.8,24.5 L29.3,29.9 M12.2,24.5 L6.8,23.1 M12.2,24.5 L10.7,29.9 M27.8,15.5 L33.2,16.9 M27.8,15.5 L29.3,10.1</Geometry>

@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly DashboardPage _dashboard;
     private readonly ProcessesPage _processes;
     private readonly DriversPage _driversPage;
+    private readonly AlertsPage _alertsPage;
 
     internal MainWindow(AppOptions options)
     {
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
         _dashboard = new DashboardPage(this);
         _processes = new ProcessesPage(this);
         _driversPage = new DriversPage();
+        _alertsPage = new AlertsPage(this);
         _model.Updated += (_, _) => ShowData();
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) =>
@@ -41,6 +43,10 @@ public partial class MainWindow : Window
         {
             NavDrivers.IsChecked = true;
         }
+        else if (options.Page == "alerts")
+        {
+            NavAlerts.IsChecked = true;
+        }
         else
         {
             NavDashboard.IsChecked = true;
@@ -56,6 +62,24 @@ public partial class MainWindow : Window
     {
         _processes.SetFilter(verdict, unsafeOnly);
         NavProcesses.IsChecked = true;
+    }
+
+    /// <summary>Opens the details of the process an alert is about, if it is still running. False when it has ended.</summary>
+    internal bool ShowAlertProcess(Alert alert)
+    {
+        if (alert.Kind == AlertKind.Driver)
+        {
+            ShowFlaggedDrivers();
+            return true;
+        }
+
+        if (_model.Inventory.Processes.FirstOrDefault(p => p.Key == alert.Subject) is not { } process)
+        {
+            return false;
+        }
+
+        ShowDetails(process);
+        return true;
     }
 
     /// <summary>Opens the Drivers page showing the drivers with a finding.</summary>
@@ -80,6 +104,7 @@ public partial class MainWindow : Window
         NavProcesses.IsChecked = true;
         _processes.ShowTree(true);
         _processes.ShowTree(false);
+        NavAlerts.IsChecked = true;
         NavDrivers.IsChecked = true;
         _driversPage.ShowFlaggedOnly(true);
         _driversPage.ShowFlaggedOnly(false);
@@ -95,7 +120,7 @@ public partial class MainWindow : Window
 
     private void OnNav(object sender, RoutedEventArgs e)
     {
-        if (_dashboard is null || _processes is null || _driversPage is null)
+        if (_dashboard is null || _processes is null || _driversPage is null || _alertsPage is null)
         {
             return;   // raised while the window is still being built
         }
@@ -109,6 +134,11 @@ public partial class MainWindow : Window
         {
             PageHost.Content = _driversPage;
             PageTitle.Text = "Drivers";
+        }
+        else if (ReferenceEquals(sender, NavAlerts))
+        {
+            PageHost.Content = _alertsPage;
+            PageTitle.Text = "Alerts";
         }
         else
         {
@@ -145,6 +175,7 @@ public partial class MainWindow : Window
         };
         SourceNote.Visibility = SourceNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        NavAlerts.Content = _model.Alerts.Count > 0 ? $"Alerts ({_model.Alerts.Count})" : "Alerts";
         PageSubtitle.Text = !_model.Loaded ? "Reading the running processes..."
             : inventory.TakenUtc == DateTime.MinValue ? "No inventory yet."
             : $"{inventory.Processes.Count} processes, checked at {inventory.TakenUtc.ToLocalTime():T}";
@@ -156,6 +187,10 @@ public partial class MainWindow : Window
         else if (ReferenceEquals(PageHost.Content, _driversPage))
         {
             _driversPage.Show(_model.Drivers, _model.Loaded);
+        }
+        else if (ReferenceEquals(PageHost.Content, _alertsPage))
+        {
+            _alertsPage.Show(_model.Alerts, _model.Loaded);
         }
         else
         {

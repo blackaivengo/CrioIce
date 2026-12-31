@@ -117,6 +117,41 @@ internal static class VerdictUi
     };
 }
 
+/// <summary>One alert as a row of a list. Its severity is shown with the same badge as a verdict.</summary>
+internal sealed class AlertRow(Alert alert)
+{
+    private static Verdict ColorOf(AlertSeverity severity) => severity switch
+    {
+        AlertSeverity.Critical => Verdict.Malicious,
+        AlertSeverity.High => Verdict.Suspicious,
+        _ => Verdict.Unsigned,
+    };
+
+    public Alert Alert { get; } = alert;
+
+    public string When { get; } = alert.RaisedUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+
+    public string Title { get; } = alert.Title;
+
+    public string Path { get; } = alert.Path ?? string.Empty;
+
+    public string Why { get; } = alert.Details.Count > 0 ? alert.Details[0] : string.Empty;
+
+    /// <summary>Every reason, one per line, for the tooltip.</summary>
+    public string Everything { get; } = string.Join(Environment.NewLine, alert.Details);
+
+    public string VerdictLabel { get; } = alert.Severity switch
+    {
+        AlertSeverity.Critical => "Critical",
+        AlertSeverity.High => "High",
+        _ => "Medium",
+    };
+
+    public Brush VerdictBrush { get; } = VerdictUi.BrushOf(ColorOf(alert.Severity));
+
+    public Brush ChipBrush { get; } = VerdictUi.ChipOf(ColorOf(alert.Severity));
+}
+
 /// <summary>One driver as a row of a list. Its finding is shown with the same badge as a verdict.</summary>
 internal sealed class DriverRow(DriverRecord driver)
 {

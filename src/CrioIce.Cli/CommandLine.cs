@@ -12,6 +12,7 @@ public enum CliCommand
     List,
     Inspect,
     Drivers,
+    Alerts,
 }
 
 /// <summary>A parsed command line.</summary>
@@ -42,6 +43,7 @@ public static class CommandLine
           crioice inspect <pid>          Everything known about one process, with the reasons
           crioice drivers                Every running kernel driver
           crioice drivers --flagged      Only drivers that are vulnerable, malicious or not signed
+          crioice alerts                 What CrioIce has alerted on, newest first
           crioice version
 
         Options:
@@ -76,6 +78,9 @@ public static class CommandLine
                 break;
             case "drivers":
                 command = CliCommand.Drivers;
+                break;
+            case "alerts":
+                command = CliCommand.Alerts;
                 break;
             default:
                 return Fail($"Unknown command '{args[0]}'.");

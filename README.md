@@ -8,7 +8,7 @@ CrioIce is the "ice" to [CrioFire Private Firewall](https://github.com/blackaive
 "fire": a separate product on the same stack (C#, .NET 10, x64 and ARM64, Windows 10 and later,
 Windows Server included).
 
-> **Status: phase 3 of 6, in development.** CrioIce reads and judges, and you can end a process
+> **Status: phase 4 of 6, in development.** CrioIce reads and judges, and you can end a process
 > from the app. It does not block or quarantine by itself yet, and its threat data is only starting. Do not rely on it as
 > protection. See [the roadmap](#roadmap).
 
@@ -44,6 +44,7 @@ crioice list --verdict <name>  system, trusted, signed-unknown, unsigned, suspic
 crioice inspect <pid>          Everything known about one process, with the reasons
 crioice drivers                Every running kernel driver
 crioice drivers --flagged      Only drivers that are vulnerable, malicious or not signed
+crioice alerts                 What CrioIce has alerted on, newest first
 ```
 
 Add `--json` for scripts. Add `--local` to inspect directly with your own rights instead of
@@ -125,8 +126,11 @@ ordinary user the command lines of other accounts' processes (Windows does not e
 
 1. **Inventory** (done): service, local API, process snapshot, hashing, signature and origin checks, six verdicts, command line.
 2. **See it** (done): the desktop app with dashboard, process list and tree, process details.
-3. **Threat data** (this phase): signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
-4. **Behaviour**: real-time events, heuristics engine, alerts.
+3. **Threat data** (done): signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
+4. **Behaviour** (this phase): the service sees every process the moment it starts, scores it against
+   heuristic rules (where it runs from, what it claims to be, who started it, what it was told to do),
+   judges it Suspicious from 30 points and raises an alert. Still to come in this phase: a learning
+   period, and tuning the points against real PCs.
 5. **Response**: suspend, terminate, quarantine, block and allow; tamper protection; the link with CrioFire.
 6. **Ship**: vulnerable-software check, reports, localization, installer, security audit, signed alpha.
 

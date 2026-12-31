@@ -7,7 +7,8 @@ namespace CrioIce.Core.Api;
 /// the pipe nor Windows.
 /// </summary>
 /// <param name="threats">The threat data in use, reported with the status; null when there is none to report.</param>
-public sealed class ApiHandler(InventoryStore store, ThreatDataStore? threats = null)
+/// <param name="alerts">The alerts raised so far; null when this source raises none.</param>
+public sealed class ApiHandler(InventoryStore store, ThreatDataStore? threats = null, AlertStore? alerts = null)
 {
     public static string ProductVersion { get; } =
         typeof(ApiHandler).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -22,7 +23,10 @@ public sealed class ApiHandler(InventoryStore store, ThreatDataStore? threats = 
         switch (request.Command)
         {
             case ApiCommands.Status:
-                return new ApiResponse(true, Status: StatusOf(inventory, store.StartedUtc, threats, store.Drivers));
+                return new ApiResponse(true, Status: StatusOf(inventory, store.StartedUtc, threats, store.Drivers) with { Alerts = alerts?.Count ?? 0, LiveEvents = store.LiveEvents });
+
+            case ApiCommands.Alerts:
+                return new ApiResponse(true, Alerts: alerts?.All() ?? []);
 
             case ApiCommands.Drivers:
                 return new ApiResponse(true, Drivers: store.Drivers);

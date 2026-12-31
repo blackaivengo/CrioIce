@@ -26,9 +26,8 @@ public sealed class ProcessViewTests
             P(50, 999, "orphan.exe", 1),
         ]);
 
-        Assert.Equal(
-            new[] { "orphan.exe:0", "parent.exe:0", "child-a.exe:1", "child-b.exe:1", "grandchild.exe:2" },
-            rows.Select(r => $"{r.Process.Name}:{r.Depth}"));
+        string[] expected = ["orphan.exe:0", "parent.exe:0", "child-a.exe:1", "child-b.exe:1", "grandchild.exe:2"];
+        Assert.Equal(expected, rows.Select(r => $"{r.Process.Name}:{r.Depth}"));
     }
 
     [Fact]
@@ -85,10 +84,13 @@ public sealed class ProcessViewTests
             P(5, 0, "hidden.exe", verdict: null),
         ];
 
+        int[] notSafe = [3, 4, 5];
+        int[] three = [3];
+        int[] four = [4];
         Assert.Equal(5, ProcessFilter.Apply(all, null, false, null).Count());
-        Assert.Equal(new[] { 3, 4, 5 }, ProcessFilter.Apply(all, null, true, null).Select(p => p.Pid));
-        Assert.Equal(new[] { 3 }, ProcessFilter.Apply(all, Verdict.Unsigned, false, null).Select(p => p.Pid));
-        Assert.Equal(new[] { 4 }, ProcessFilter.Apply(all, null, true, "odd").Select(p => p.Pid));
+        Assert.Equal(notSafe, ProcessFilter.Apply(all, null, true, null).Select(p => p.Pid));
+        Assert.Equal(three, ProcessFilter.Apply(all, Verdict.Unsigned, false, null).Select(p => p.Pid));
+        Assert.Equal(four, ProcessFilter.Apply(all, null, true, "odd").Select(p => p.Pid));
         Assert.Empty(ProcessFilter.Apply(all, Verdict.System, true, null));
     }
 
