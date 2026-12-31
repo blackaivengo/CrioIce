@@ -29,6 +29,12 @@ public sealed record ProcessRecord(
     Verdict? Verdict,
     IReadOnlyList<Reason> Reasons)
 {
+    /// <summary>The heuristic rules this process matched.</summary>
+    public IReadOnlyList<RuleHit> Hits { get; init; } = [];
+
+    /// <summary>The sum of the rules' points: its risk score.</summary>
+    public int Risk { get; init; }
+
     public static string KeyOf(int pid, DateTime? startUtc) =>
         string.Create(CultureInfo.InvariantCulture, $"{pid}-{startUtc?.Ticks ?? 0}");
 }
@@ -60,7 +66,45 @@ public sealed class ProcessInventory(IProcessSource source, IFileInspector files
             records.Add(Describe(process));
         }
 
+        // The rules look at a process together with the one that started it, so they run once all are known.
+        var byPid = new Dictionary<int, ProcessRecord>();
+        foreach (var record in records)
+        {
+            byPid.TryAdd(record.Pid, record);
+        }
+
+        for (var i = 0; i < records.Count; i++)
+        {
+            records[i] = Score(records[i], ProcessTree.ParentOf(records[i], byPid), nowUtc);
+        }
+
         return new Inventory(records, nowUtc, (int)watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Adds the heuristic rules' findings to a described process: its hits and risk score, and,
+    /// from <see cref="Heuristics.AlertAt"/> points, the Suspicious verdict with the hits as reasons.
+    /// </summary>
+    public static ProcessRecord Score(ProcessRecord process, ProcessRecord? parent, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        var hits = Heuristics.Evaluate(process, parent, nowUtc);
+        if (hits.Count == 0)
+        {
+            return process;
+        }
+
+        var risk = hits.Sum(h => h.Points);
+        var verdict = Heuristics.Raise(process.Verdict, risk);
+        return process with
+        {
+            Hits = hits,
+            Risk = risk,
+            Verdict = verdict,
+            Reasons = verdict == process.Verdict
+                ? process.Reasons
+                : [.. hits.OrderByDescending(h => h.Points).Select(h => new Reason(h.Rule, h.Text)), .. process.Reasons],
+        };
     }
 
     public ProcessRecord Describe(RawProcess process)
@@ -105,6 +149,12 @@ public sealed class InventoryStore
         ArgumentNullException.ThrowIfNull(inventory);
         Volatile.Write(ref _current, inventory);
     }
+
+    /// <summary>
+    /// Whether process starts are seen as they happen ("on"), or only at each pass, with the
+    /// reason; null before the service has tried.
+    /// </summary>
+    public string? LiveEvents { get; set; }
 
     private IReadOnlyList<DriverRecord> _drivers = [];
 

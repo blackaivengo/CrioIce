@@ -15,6 +15,7 @@ public interface IDriverSource
 }
 
 /// <summary>What CrioIce found about a driver.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1711:Identifiers should not have incorrect suffix", Justification = "A driver is flagged or not; the name is part of the API's JSON.")]
 public enum DriverFlag
 {
     /// <summary>Nothing against it.</summary>

@@ -60,6 +60,51 @@ public sealed class WindowsProcessSource : IProcessSource
         }
     }
 
+    /// <summary>
+    /// One process by its ID, read now: for a process that just started and is not in a snapshot
+    /// yet. Null when it has already ended or cannot be opened.
+    /// </summary>
+    public unsafe RawProcess? Describe(int pid)
+    {
+        if (pid <= 4)
+        {
+            return null;
+        }
+
+        lock (_gate)
+        {
+            uint parent = 0;
+            var process = Native.OpenProcess(Native.ProcessQueryLimitedInformation, inherit: false, (uint)pid);
+            if (process == 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                var basic = stackalloc nuint[6];
+                uint returned;
+                if (Native.NtQueryInformationProcess(process, Native.ProcessBasicInformation, basic, (uint)(6 * sizeof(nuint)), &returned) >= 0)
+                {
+                    parent = (uint)basic[5];
+                }
+            }
+            finally
+            {
+                Native.CloseHandle(process);
+            }
+
+            var raw = Describe((uint)pid, parent, string.Empty);
+            if (raw.StartUtc is null)
+            {
+                return null;   // gone between the two looks
+            }
+
+            var cut = raw.Path?.LastIndexOf('\\') ?? -1;
+            return raw with { Name = raw.Path is null ? $"PID {pid}" : raw.Path[(cut + 1)..] };
+        }
+    }
+
     /// <summary>The integrity level for the last part (RID) of an integrity SID such as S-1-16-12288.</summary>
     public static IntegrityLevel IntegrityOf(int rid) => rid switch
     {

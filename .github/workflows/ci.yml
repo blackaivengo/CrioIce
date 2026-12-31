@@ -74,3 +74,4 @@ jobs:
           $cli = Get-ChildItem src/CrioIce.Cli/bin/Release -Recurse -Filter crioice.exe | Select-Object -First 1
           & $cli.FullName status --local
           & $cli.FullName list --local --unsafe
+          & $cli.FullName alerts --local

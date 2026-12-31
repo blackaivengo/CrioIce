@@ -17,15 +17,19 @@ builder.Services.AddSingleton(services => new DriverInventory(
     services.GetRequiredService<IFileInspector>(),
     services.GetRequiredService<ThreatDataStore>(),
     KnownFolders.Current().Windows));
+builder.Services.AddSingleton<WindowsProcessSource>();
+builder.Services.AddSingleton(_ => new AlertStore(Path.Combine(Path.GetDirectoryName(ThreatDataStore.DefaultFile)!, "alerts.json")));
 builder.Services.AddSingleton(services => new ProcessInventory(
-    new WindowsProcessSource(),
+    services.GetRequiredService<WindowsProcessSource>(),
     services.GetRequiredService<IFileInspector>(),
     new LocationClassifier(KnownFolders.Current()),
     new TrustClassifier(TrustedPublishers.Default, fullRights: true, services.GetRequiredService<ThreatDataStore>())));
-builder.Services.AddSingleton(services => new ApiHandler(services.GetRequiredService<InventoryStore>(), services.GetRequiredService<ThreatDataStore>()));
+builder.Services.AddSingleton(services => new ApiHandler(
+    services.GetRequiredService<InventoryStore>(), services.GetRequiredService<ThreatDataStore>(), services.GetRequiredService<AlertStore>()));
 builder.Services.AddHostedService<ThreatDataWorker>();
 builder.Services.AddHostedService<InventoryWorker>();
 builder.Services.AddHostedService<DriverWorker>();
+builder.Services.AddHostedService<ProcessEventWorker>();
 builder.Services.AddHostedService<ApiService>();
 
 var host = builder.Build();

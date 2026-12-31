@@ -30,6 +30,7 @@ var request = options.Command switch
     CliCommand.Status => new ApiRequest(ApiCommands.Status),
     CliCommand.Inspect => new ApiRequest(ApiCommands.Inspect, options.Pid),
     CliCommand.Drivers => new ApiRequest(ApiCommands.Drivers),
+    CliCommand.Alerts => new ApiRequest(ApiCommands.Alerts),
     _ => new ApiRequest(ApiCommands.List),
 };
 
@@ -101,6 +102,10 @@ else if (response.Drivers is { } drivers)
 {
     Output.Drivers(drivers);
 }
+else if (response.Alerts is { } alerts)
+{
+    Output.Alerts(alerts);
+}
 
 return 0;
 
@@ -111,13 +116,16 @@ internal static class Local
     {
         var (inventory, client, threats, drivers) = LocalInspection.Create();
         var store = new InventoryStore();
+        var alerts = new AlertStore();
         store.Set(inventory.Build(DateTime.UtcNow));
-        if (request.Command is ApiCommands.Drivers or ApiCommands.Status)
+        alerts.Consider(store.Current.Processes, DateTime.UtcNow);
+        if (request.Command is ApiCommands.Drivers or ApiCommands.Status or ApiCommands.Alerts)
         {
             store.SetDrivers(drivers.Build());
+            alerts.Consider(store.Drivers, DateTime.UtcNow);
         }
 
-        return new ApiHandler(store, threats).Handle(request, client);
+        return new ApiHandler(store, threats, alerts).Handle(request, client);
     }
 }
 
@@ -150,6 +158,12 @@ internal static class Output
             Console.WriteLine($"  {CommandLine.Label(null),-26}{status.NotInspected}");
         }
 
+        if (!local)
+        {
+            Console.WriteLine($"  Live events   {status.LiveEvents ?? "starting"}");
+            Console.WriteLine($"  Alerts        {status.Alerts}{(status.Alerts > 0 ? " (see: crioice alerts)" : string.Empty)}");
+        }
+
         Console.WriteLine(status.FlaggedDrivers > 0
             ? $"  Drivers       {status.Drivers} running, {status.FlaggedDrivers} flagged (see: crioice drivers --flagged)"
             : $"  Drivers       {status.Drivers} running, none flagged");
@@ -169,6 +183,34 @@ internal static class Output
 
         Console.WriteLine();
         Console.WriteLine($"{processes.Count} processes.");
+    }
+
+    public static void Alerts(IReadOnlyList<Alert> alerts)
+    {
+        if (alerts.Count == 0)
+        {
+            Console.WriteLine("No alerts.");
+            return;
+        }
+
+        foreach (var a in alerts)
+        {
+            Write(
+                a.Severity switch { AlertSeverity.Critical => Verdict.Malicious, AlertSeverity.High => Verdict.Suspicious, _ => Verdict.Unsigned },
+                $"{a.RaisedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}  {a.Severity,-8}  {Printable(a.Title)}");
+            if (!string.IsNullOrEmpty(a.Path))
+            {
+                Console.WriteLine($"    {Printable(a.Path)}{(a.Pid is { } pid ? $"  (PID {pid})" : string.Empty)}");
+            }
+
+            foreach (var detail in a.Details)
+            {
+                Console.WriteLine($"    - {Printable(detail)}");
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"{alerts.Count} alerts, newest first.");
     }
 
     public static void Drivers(IReadOnlyList<DriverRecord> drivers)
@@ -208,6 +250,7 @@ internal static class Output
         Console.WriteLine();
         Row("Path", p.Path);
         Row("Command line", p.CommandLine);
+        Row("Risk score", p.Risk > 0 ? p.Risk.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
         Row("Parent PID", p.ParentPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Row("User", p.User ?? p.UserSid);
         Row("Session", p.SessionId?.ToString(System.Globalization.CultureInfo.InvariantCulture));

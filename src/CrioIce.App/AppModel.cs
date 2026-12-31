@@ -23,6 +23,7 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
     private ProcessInventory? _local;
     private ThreatDataStore? _localThreats;
     private DriverInventory? _localDrivers;
+    private readonly AlertStore _localAlerts = new();   // direct inspection and sample data raise their own, for this run only
     private int _turn;
     private volatile DataMode _mode = mode;
     private bool _started;
@@ -36,6 +37,9 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
 
     /// <summary>The running kernel drivers.</summary>
     public IReadOnlyList<DriverRecord> Drivers { get; private set; } = [];
+
+    /// <summary>What CrioIce has alerted on, newest first.</summary>
+    public IReadOnlyList<Alert> Alerts { get; private set; } = [];
 
     /// <summary>The threat data the source uses; null when none is installed (or the source does not say).</summary>
     public ThreatDataInfo? ThreatData { get; private set; }
@@ -100,6 +104,11 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
                         Drivers = fetched.Drivers;
                     }
 
+                    if (fetched.Alerts is not null)
+                    {
+                        Alerts = fetched.Alerts;
+                    }
+
                     Updated?.Invoke(this, EventArgs.Empty);
                 });
 
@@ -123,7 +132,11 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
             switch (_mode)
             {
                 case DataMode.Sample:
-                    return new Fetched(true, SampleData.Create(), null, SampleData.Drivers());
+                    var sample = SampleData.Create();
+                    var sampleDrivers = SampleData.Drivers();
+                    _localAlerts.Consider(sample.Processes, sample.TakenUtc);
+                    _localAlerts.Consider(sampleDrivers, sample.TakenUtc);
+                    return new Fetched(true, sample, null, sampleDrivers, _localAlerts.All());
 
                 case DataMode.Local:
                     if (_local is null)
@@ -133,7 +146,13 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
 
                     var inventory = _local.Build(DateTime.UtcNow);
                     var localDrivers = _turn++ % LocalDriverTurns == 0 ? _localDrivers?.Build() : null;
-                    return new Fetched(true, inventory, _localThreats is { Current.IsEmpty: false } ? _localThreats.Current.Info : null, localDrivers);
+                    _localAlerts.Consider(inventory.Processes, inventory.TakenUtc);
+                    if (localDrivers is not null)
+                    {
+                        _localAlerts.Consider(localDrivers, inventory.TakenUtc);
+                    }
+
+                    return new Fetched(true, inventory, _localThreats is { Current.IsEmpty: false } ? _localThreats.Current.Info : null, localDrivers, _localAlerts.All());
 
                 default:
                     _client ??= CrioIceClient.TryConnect(timeoutMs: 800);
@@ -145,6 +164,7 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
                     var list = _client.Send(new ApiRequest(ApiCommands.List));
                     var status = _client.Send(new ApiRequest(ApiCommands.Status));
                     var drivers = _client.Send(new ApiRequest(ApiCommands.Drivers));
+                    var alerts = _client.Send(new ApiRequest(ApiCommands.Alerts));
                     if (!list.Ok || list.Processes is null || status.Status is null)
                     {
                         return Fetched.Offline;
@@ -154,7 +174,8 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
                         true,
                         new Inventory(list.Processes, status.Status.LastScanUtc ?? DateTime.MinValue, status.Status.ScanMs),
                         status.Status.ThreatData,
-                        drivers.Drivers);   // null from an older service: the list is left as it is
+                        drivers.Drivers,    // null from an older service: the list is left as it is
+                        alerts.Alerts);
             }
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
@@ -167,8 +188,8 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
     }
 
     /// <summary>What one fetch brought. A null part was not fetched this time and stays as it is.</summary>
-    private sealed record Fetched(bool Connected, Inventory? Inventory, ThreatDataInfo? ThreatData, IReadOnlyList<DriverRecord>? Drivers)
+    private sealed record Fetched(bool Connected, Inventory? Inventory, ThreatDataInfo? ThreatData, IReadOnlyList<DriverRecord>? Drivers, IReadOnlyList<Alert>? Alerts)
     {
-        public static Fetched Offline { get; } = new(false, null, null, null);
+        public static Fetched Offline { get; } = new(false, null, null, null, null);
     }
 }

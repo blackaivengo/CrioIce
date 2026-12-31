@@ -17,6 +17,7 @@ public sealed class CommandLineTests
     [Theory]
     [InlineData("status", CliCommand.Status)]
     [InlineData("LIST", CliCommand.List)]
+    [InlineData("alerts", CliCommand.Alerts)]
     [InlineData("version", CliCommand.Version)]
     [InlineData("--help", CliCommand.Help)]
     public void CommandsAreRecognised(string word, CliCommand expected)

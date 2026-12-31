@@ -21,6 +21,9 @@ internal static unsafe partial class Native
     /// <summary>PROCESSINFOCLASS ProcessCommandLineInformation (Windows 8.1 and later).</summary>
     public const int ProcessCommandLineInformation = 60;
 
+    /// <summary>PROCESSINFOCLASS ProcessBasicInformation: 48 bytes on 64-bit Windows, the parent's ID at offset 40.</summary>
+    public const int ProcessBasicInformation = 0;
+
     public static readonly nint InvalidHandleValue = -1;
 
     /// <summary>tlhelp32.h PROCESSENTRY32W.</summary>

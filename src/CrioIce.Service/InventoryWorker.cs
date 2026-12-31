@@ -7,7 +7,7 @@ namespace CrioIce.Service;
 /// adds real-time process events (ETW), and this pass stays as the ground truth they are checked
 /// against. Program files are inspected once and remembered, so a pass after the first is cheap.
 /// </summary>
-internal sealed partial class InventoryWorker(ILogger<InventoryWorker> logger, ProcessInventory inventory, InventoryStore store) : BackgroundService
+internal sealed partial class InventoryWorker(ILogger<InventoryWorker> logger, ProcessInventory inventory, InventoryStore store, AlertStore alerts) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
 
@@ -21,6 +21,11 @@ internal sealed partial class InventoryWorker(ILogger<InventoryWorker> logger, P
             {
                 var result = inventory.Build(DateTime.UtcNow);
                 store.Set(result);
+                foreach (var alert in alerts.Consider(result.Processes, result.TakenUtc))
+                {
+                    LogAlert(logger, alert.Title, alert.Path ?? string.Empty, alert.Risk);
+                }
+
                 if (first)
                 {
                     LogFirstPass(logger, result.Processes.Count, result.DurationMs);
@@ -53,6 +58,9 @@ internal sealed partial class InventoryWorker(ILogger<InventoryWorker> logger, P
 
     [LoggerMessage(Level = LogLevel.Information, Message = "First inventory: {Count} processes in {Milliseconds} ms.")]
     private static partial void LogFirstPass(ILogger logger, int count, int milliseconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Alert: {Title} ({Path}), risk score {Risk}.")]
+    private static partial void LogAlert(ILogger logger, string title, string path, int risk);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The process inventory failed. Trying again every few seconds.")]
     private static partial void LogFailed(ILogger logger, Exception exception);
