@@ -17,6 +17,7 @@ public partial class DashboardPage : UserControl
     {
         InitializeComponent();
         _window = window;
+        ProcessMenu.Attach(AttentionList, window);
 
         // The short list never scrolls by itself: let the mouse wheel over it scroll the page.
         AttentionList.PreviewMouseWheel += (_, e) =>

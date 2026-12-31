@@ -54,6 +54,8 @@
                   ToolTip="Copy everything on this window as text" />
           <Button x:Name="OpenFolderButton" Content="Show in folder" Style="{StaticResource GhostButton}" Click="OnOpenFolder"
                   ToolTip="Open File Explorer with the program file selected" />
+          <Button x:Name="EndButton" Content="End process" Style="{StaticResource OutlineFireButton}" Margin="10,0,0,0" Click="OnEnd"
+                  ToolTipService.ShowOnDisabled="True" ToolTip="Stop this process now, as Task Manager's End task does" />
         </StackPanel>
       </DockPanel>
     </Border>

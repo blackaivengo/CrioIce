@@ -15,6 +15,7 @@ public partial class ProcessesPage : UserControl
     {
         InitializeComponent();
         _window = window;
+        ProcessMenu.Attach(Table, window);
     }
 
     /// <summary>Shows one verdict, or everything not from a safe source, or (null, false) everything.</summary>

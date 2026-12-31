@@ -10,6 +10,7 @@ internal static unsafe partial class Native
 {
     public const uint Th32csSnapProcess = 0x00000002;
     public const uint ProcessQueryLimitedInformation = 0x1000;
+    public const uint ProcessTerminate = 0x0001;
     public const uint TokenQuery = 0x0008;
 
     /// <summary>TOKEN_INFORMATION_CLASS values.</summary>
@@ -64,6 +65,14 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool TerminateProcess(nint process, uint exitCode);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetExitCodeProcess(nint process, uint* exitCode);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
