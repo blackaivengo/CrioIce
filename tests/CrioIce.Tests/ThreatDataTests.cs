@@ -177,6 +177,17 @@ public sealed class ThreatDataTests : IDisposable
     }
 
     [Fact]
+    public void ThisBuildCarriesCrioSoftsPublicKeyAndNoPrivateKey()
+    {
+        using var key = ThreatDataKey.Publisher();
+
+        Assert.NotNull(key);
+        Assert.Equal(256, key.KeySize);
+        Assert.Throws<CryptographicException>(() => key.ExportParameters(includePrivateParameters: true));
+        Assert.Throws<InvalidDataException>(() => ThreatData.Load(Package(), key));   // a package signed by anyone else is refused
+    }
+
+    [Fact]
     public void AKnownMalwareFileIsMaliciousWhateverItsSignature()
     {
         var threats = ThreatData.Load(Package(), _key);
