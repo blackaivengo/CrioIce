@@ -10,7 +10,7 @@
 
     <!-- Which processes: all, everything not from a safe source, or one verdict. -->
     <Border Style="{StaticResource SegGroup}" HorizontalAlignment="Left" Margin="0,0,0,12">
-      <StackPanel x:Name="Filters" Orientation="Horizontal">
+      <WrapPanel x:Name="Filters">
         <RadioButton x:Name="FilterAll" Content="All" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" IsChecked="True" Click="OnFilter" />
         <RadioButton x:Name="FilterUnsafe" Content="Not from a safe source" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter"
                      AutomationProperties.HelpText="Everything that is not part of Windows and not signed by a known publisher" />
@@ -20,12 +20,16 @@
         <RadioButton x:Name="FilterUnsigned" Content="Unsigned" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter" />
         <RadioButton x:Name="FilterSuspicious" Content="Suspicious" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter" />
         <RadioButton x:Name="FilterMalicious" Content="Malicious" GroupName="ProcessFilter" Style="{StaticResource SegFireItem}" Padding="13,0" Click="OnFilter" />
-      </StackPanel>
+      </WrapPanel>
     </Border>
 
     <DockPanel Grid.Row="1" Margin="0,0,0,16">
-      <TextBox x:Name="SearchBox" DockPanel.Dock="Left" Style="{StaticResource Field}" Width="320" TextChanged="OnSearchChanged"
-               AutomationProperties.Name="Search" ToolTip="Name, path, PID, publisher, account or SHA-256. Every word must match." />
+      <Grid DockPanel.Dock="Left" Width="320">
+        <TextBox x:Name="SearchBox" Style="{StaticResource Field}" TextChanged="OnSearchChanged"
+                 AutomationProperties.Name="Search" ToolTip="Name, path, PID, publisher, account or SHA-256. Every word must match." />
+        <TextBlock x:Name="SearchHint" Text="Search name, publisher, path, PID..." Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                   FontSize="14" Foreground="{DynamicResource Text3Brush}" />
+      </Grid>
       <Border DockPanel.Dock="Left" Style="{StaticResource SegGroup}" Margin="12,0,0,0">
         <StackPanel Orientation="Horizontal">
           <RadioButton x:Name="ViewList" Content="List" GroupName="ProcessView" Style="{StaticResource SegItem}" IsChecked="True" Click="OnView" />

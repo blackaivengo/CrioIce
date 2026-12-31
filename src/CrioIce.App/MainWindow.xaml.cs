@@ -7,6 +7,8 @@ using CrioIce.Core;
 namespace CrioIce.App;
 
 /// <summary>The app's window: navigation on the left, one page on the right.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "The model is disposed when the window closes.")]
 public partial class MainWindow : Window
 {
     private readonly AppModel _model;

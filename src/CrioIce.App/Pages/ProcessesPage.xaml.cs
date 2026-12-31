@@ -96,6 +96,7 @@ public partial class ProcessesPage : UserControl
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
+        SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (IsLoaded)
         {
             Rebuild();
