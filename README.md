@@ -8,11 +8,11 @@ CrioIce is the "ice" to [CrioFire Private Firewall](https://github.com/blackaive
 "fire": a separate product on the same stack (C#, .NET 10, x64 and ARM64, Windows 10 and later,
 Windows Server included).
 
-> **Status: phase 1 of 6, in development.** This phase reads and judges; it does not block,
+> **Status: phase 2 of 6, in development.** So far CrioIce reads and judges; it does not block,
 > stop or quarantine anything yet, and it has no threat database yet. Do not rely on it as
 > protection. See [the roadmap](#roadmap).
 
-## What phase 1 does
+## What it does so far
 
 - A Windows service (`crioice-svc.exe`, service name `crioice`) inventories the running
   processes every few seconds.
@@ -47,6 +47,15 @@ crioice inspect <pid>          Everything known about one process, with the reas
 Add `--json` for scripts. Add `--local` to inspect directly with your own rights instead of
 asking the service: handy before the service is installed. Without administrator rights, `--local`
 cannot read other accounts' processes and lists them as "Not inspected".
+
+## Desktop app
+
+`crioice-ui.exe` shows the same inventory with a dashboard (how the PC looks, a count per
+verdict, what to look at first), a process list with filters, search and a parent-child tree,
+and a details window per process. It follows Windows' light or dark setting, with a switch in
+the top right corner. If the service is not running it says so and offers to inspect directly.
+Start it with `--local` to inspect directly from the start, or `--sample` to see made-up
+processes covering every verdict.
 
 ## Build and test
 
@@ -102,12 +111,13 @@ ordinary user the command lines of other accounts' processes (Windows does not e
 | `src/CrioIce.Core` | Process reader, file inspector, signature check, trust classifier, local API |
 | `src/CrioIce.Service` | `crioice-svc.exe`, the Windows service |
 | `src/CrioIce.Cli` | `crioice.exe`, the command line |
+| `src/CrioIce.App` | `crioice-ui.exe`, the desktop app: dashboard, process list and tree, process details |
 | `tests/CrioIce.Tests` | Unit tests, and read-only tests against the real Windows they run on |
 
 ## Roadmap
 
-1. **Inventory** (this phase): service, local API, process snapshot, hashing, signature and origin checks, six verdicts, command line.
-2. **See it**: the desktop app with dashboard, process list and tree, process details.
+1. **Inventory** (done): service, local API, process snapshot, hashing, signature and origin checks, six verdicts, command line.
+2. **See it** (this phase): the desktop app with dashboard, process list and tree, process details.
 3. **Threat data**: signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
 4. **Behaviour**: real-time events, heuristics engine, alerts.
 5. **Response**: suspend, terminate, quarantine, block and allow; tamper protection; the link with CrioFire.

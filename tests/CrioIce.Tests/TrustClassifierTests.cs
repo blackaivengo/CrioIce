@@ -49,6 +49,18 @@ public sealed class TrustClassifierTests
     }
 
     [Fact]
+    public void APublisherSigningUnderAProductNameIsKnownByItsOrganization()
+    {
+        const string path = @"C:\Program Files\dotnet\dotnet.exe";
+        var signature = new SignatureInfo(SignatureState.Valid, SignatureKind.Embedded, Signer: ".NET", Organization: "Microsoft Corporation");
+
+        var result = _classifier.Classify(Process(path), Report(path, signature), LocationClass.ProgramFiles);
+
+        Assert.Equal(Verdict.Trusted, result.Verdict);
+        Assert.Contains("Microsoft Corporation", result.Reasons[0].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AValidSignatureFromAnUnratedPublisherIsSignedUnknown()
     {
         const string path = @"C:\Program Files\Acme\acme.exe";
