@@ -1,0 +1,18 @@
+<Application x:Class="CrioIce.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- Index 0 is the theme; ThemeManager swaps it between Dark.xaml, Light.xaml and HighContrast.xaml. -->
+        <ResourceDictionary Source="Themes/Dark.xaml" />
+        <!-- The look CrioIce shares with CrioFire. -->
+        <ResourceDictionary Source="Themes/Styles.xaml" />
+        <!-- Index 2 is the glow; ThemeManager swaps it between Glow.xaml and NoGlow.xaml. -->
+        <ResourceDictionary Source="Themes/Glow.xaml" />
+        <!-- CrioIce's own icons and styles. -->
+        <ResourceDictionary Source="Themes/Ice.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

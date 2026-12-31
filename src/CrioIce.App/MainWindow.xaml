@@ -1,0 +1,89 @@
+<Window x:Class="CrioIce.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CrioIce" Width="1360" Height="900" MinWidth="1100" MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}" FontFamily="{StaticResource BodyFont}" Foreground="{DynamicResource TextBrush}"
+        TextOptions.TextFormattingMode="Ideal">
+  <Grid x:Name="Root" ClipToBounds="True" Background="{DynamicResource BgBrush}">
+    <!-- Ambient ice light behind the glass panels, with a little fire in the far corner. -->
+    <Ellipse Width="840" Height="840" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-250,-320,0,0"
+             Fill="{DynamicResource BlobIceBrush}" IsHitTestVisible="False" Visibility="{DynamicResource GlowVisibility}" />
+    <Ellipse Width="620" Height="620" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-260,-320"
+             Fill="{DynamicResource BlobFireBrush}" IsHitTestVisible="False" Visibility="{DynamicResource GlowVisibility}" />
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="248" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <Border Background="{DynamicResource NavBrush}" BorderBrush="{DynamicResource NavBorderBrush}" BorderThickness="0,0,1,0" Padding="18,26,18,20">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,30">
+            <Viewbox Width="40" Height="40">
+              <Canvas Width="40" Height="40">
+                <Path Data="{StaticResource LogoCrystal}" Stroke="{StaticResource BrandDiagonalBrush}" StrokeThickness="2.6"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+              </Canvas>
+            </Viewbox>
+            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="CrioIce" FontFamily="{StaticResource DisplayFont}" FontSize="21" FontWeight="Bold" />
+              <TextBlock Text="SECURITY MONITOR" Style="{StaticResource Caption}" Foreground="{DynamicResource Text2Brush}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border DockPanel.Dock="Bottom" CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Padding="16">
+            <StackPanel>
+              <TextBlock x:Name="SourceCaption" Text="Service" Style="{StaticResource Caption}" FontSize="12" Foreground="{DynamicResource Text2Brush}" />
+              <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <Ellipse x:Name="SourceDot" Width="8" Height="8" Fill="{DynamicResource Text3Brush}" VerticalAlignment="Center" />
+                <TextBlock x:Name="SourceText" Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" Text="Connecting..." TextWrapping="Wrap" />
+              </StackPanel>
+              <TextBlock x:Name="SourceNote" Style="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel>
+            <RadioButton x:Name="NavDashboard" Content="Dashboard" Tag="{StaticResource IconDashboard}" Style="{StaticResource NavItem}" Checked="OnNav" />
+            <RadioButton x:Name="NavProcesses" Content="Processes" Tag="{StaticResource IconProcesses}" Style="{StaticResource NavItem}" Checked="OnNav" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="36,26,36,8">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+            <Button Content="{StaticResource IconRefresh}" Style="{StaticResource IconButton}" Margin="0,0,10,0" Click="OnRefresh"
+                    ToolTip="Refresh now" AutomationProperties.Name="Refresh now" />
+            <Button x:Name="ThemeButton" Content="{StaticResource IconSun}" Style="{StaticResource IconButton}" Click="OnToggleTheme"
+                    ToolTip="Switch between light and dark" AutomationProperties.Name="Switch between light and dark" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock x:Name="PageTitle" Style="{StaticResource H1}" Text="Dashboard" />
+            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+          </StackPanel>
+        </DockPanel>
+
+        <!-- The service does not answer: say so, and offer to look directly. -->
+        <Border x:Name="OfflineBanner" Grid.Row="1" CornerRadius="12" Padding="16,10" Margin="36,8,36,4" Visibility="Collapsed"
+                Background="{DynamicResource ChipFireBrush}" BorderBrush="{DynamicResource FireBrush}" BorderThickness="1">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Inspect directly" Style="{StaticResource FireButton}" MinHeight="34" Click="OnUseLocal"
+                    ToolTip="Look at the running processes with your own rights, without the service" />
+            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource ChipFireTextBrush}" Margin="0,0,12,0"
+                       Text="The CrioIce service is not running, so nothing is being watched. Start the service, or inspect this PC directly for now." />
+          </DockPanel>
+        </Border>
+
+        <ContentControl x:Name="PageHost" Grid.Row="2" Margin="36,12,36,28" Focusable="False" />
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

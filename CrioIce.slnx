@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/CrioIce.App/CrioIce.App.csproj" />
     <Project Path="src/CrioIce.Cli/CrioIce.Cli.csproj" />
     <Project Path="src/CrioIce.Core/CrioIce.Core.csproj" />
     <Project Path="src/CrioIce.Service/CrioIce.Service.csproj" />

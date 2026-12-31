@@ -13,6 +13,7 @@ public enum Verdict
     SignedUnknownPublisher,
 
     /// <summary>No valid signature.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "\"Unsigned\" here means a file without a signature, the word users know.")]
     Unsigned,
 
     /// <summary>Something about the file or its signature is wrong.</summary>
@@ -223,8 +224,14 @@ public sealed class TrustClassifier(TrustedPublishers publishers, bool fullRight
                 : Add(reasons, Verdict.Trusted, ReasonCodes.WindowsSignedElsewhere, $"Signed by {signature.Signer} ({how}), but running from outside the Windows folder.");
         }
 
-        return publishers.IsTrusted(signature.Signer)
-            ? Add(reasons, Verdict.Trusted, ReasonCodes.TrustedPublisher, $"Signed by {signature.Signer} ({how}), a known publisher.")
+        // Some publishers sign under a product name (Microsoft's ".NET"): the certificate's organization names them.
+        if (publishers.IsTrusted(signature.Signer))
+        {
+            return Add(reasons, Verdict.Trusted, ReasonCodes.TrustedPublisher, $"Signed by {signature.Signer} ({how}), a known publisher.");
+        }
+
+        return publishers.IsTrusted(signature.Organization)
+            ? Add(reasons, Verdict.Trusted, ReasonCodes.TrustedPublisher, $"Signed by {signature.Signer} of {signature.Organization} ({how}), a known publisher.")
             : Add(reasons, Verdict.SignedUnknownPublisher, ReasonCodes.UnknownPublisher, $"Validly signed by {signature.Signer ?? "an unnamed publisher"} ({how}); CrioIce has no rating for this publisher yet.");
     }
 

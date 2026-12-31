@@ -1,4 +1,3 @@
-using System.Security.Principal;
 using CrioIce.Cli;
 using CrioIce.Core;
 using CrioIce.Core.Api;
@@ -100,16 +99,10 @@ internal static class Local
 {
     public static ApiResponse Answer(ApiRequest request)
     {
-        using var identity = WindowsIdentity.GetCurrent();
-        var elevated = identity.IsSystem || new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-        var inventory = new ProcessInventory(
-            new WindowsProcessSource(),
-            new FileInspector(new AuthenticodeSignatures()),
-            new LocationClassifier(KnownFolders.Current()),
-            new TrustClassifier(TrustedPublishers.Default, fullRights: elevated));
+        var (inventory, client) = LocalInspection.Create();
         var store = new InventoryStore();
         store.Set(inventory.Build(DateTime.UtcNow));
-        return new ApiHandler(store).Handle(request, new ApiClient(elevated, identity.User?.Value));
+        return new ApiHandler(store).Handle(request, client);
     }
 }
 

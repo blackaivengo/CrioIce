@@ -1,0 +1,97 @@
+<UserControl x:Class="CrioIce.App.Pages.ProcessesPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Which processes: all, everything not from a safe source, or one verdict. -->
+    <Border Style="{StaticResource SegGroup}" HorizontalAlignment="Left" Margin="0,0,0,12">
+      <StackPanel x:Name="Filters" Orientation="Horizontal">
+        <RadioButton x:Name="FilterAll" Content="All" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" IsChecked="True" Click="OnFilter" />
+        <RadioButton x:Name="FilterUnsafe" Content="Not from a safe source" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter"
+                     AutomationProperties.HelpText="Everything that is not part of Windows and not signed by a known publisher" />
+        <RadioButton x:Name="FilterSystem" Content="System" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter" />
+        <RadioButton x:Name="FilterTrusted" Content="Trusted" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter" />
+        <RadioButton x:Name="FilterUnknown" Content="Unknown publisher" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter" />
+        <RadioButton x:Name="FilterUnsigned" Content="Unsigned" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter" />
+        <RadioButton x:Name="FilterSuspicious" Content="Suspicious" GroupName="ProcessFilter" Style="{StaticResource SegItem}" Padding="13,0" Click="OnFilter" />
+        <RadioButton x:Name="FilterMalicious" Content="Malicious" GroupName="ProcessFilter" Style="{StaticResource SegFireItem}" Padding="13,0" Click="OnFilter" />
+      </StackPanel>
+    </Border>
+
+    <DockPanel Grid.Row="1" Margin="0,0,0,16">
+      <TextBox x:Name="SearchBox" DockPanel.Dock="Left" Style="{StaticResource Field}" Width="320" TextChanged="OnSearchChanged"
+               AutomationProperties.Name="Search" ToolTip="Name, path, PID, publisher, account or SHA-256. Every word must match." />
+      <Border DockPanel.Dock="Left" Style="{StaticResource SegGroup}" Margin="12,0,0,0">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton x:Name="ViewList" Content="List" GroupName="ProcessView" Style="{StaticResource SegItem}" IsChecked="True" Click="OnView" />
+          <RadioButton x:Name="ViewTree" Content="Tree" GroupName="ProcessView" Style="{StaticResource SegItem}" Click="OnView"
+                       AutomationProperties.HelpText="Each process under the process that started it" />
+        </StackPanel>
+      </Border>
+      <Button DockPanel.Dock="Right" Content="Details" Style="{StaticResource OutlineIceButton}" Click="OnDetails"
+              ToolTip="Everything known about the selected process (or double-click it)" />
+      <TextBlock x:Name="CountText" Style="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,16,0" />
+    </DockPanel>
+
+    <ContentControl Grid.Row="2" Style="{StaticResource IceCard}" Padding="22,14,22,18">
+      <Grid>
+        <TextBlock x:Name="Empty" Style="{StaticResource Muted}" Margin="0,12,0,0" Visibility="Collapsed" Text="No process matches." />
+        <ListView x:Name="Table" SelectionMode="Single" MouseDoubleClick="OnOpen" KeyDown="OnListKey" AutomationProperties.Name="Running processes">
+          <ListView.View>
+            <GridView>
+              <GridViewColumn Header="VERDICT" Width="208" CellTemplate="{StaticResource VerdictBadge}" />
+              <GridViewColumn Header="NAME" Width="220">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" Margin="{Binding Indent}" FontWeight="SemiBold" ToolTip="{Binding Why}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="PID" Width="66" DisplayMemberBinding="{Binding Pid}" />
+              <GridViewColumn Header="PUBLISHER" Width="200">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Publisher}" ToolTip="{Binding Publisher}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="SIGNATURE" Width="170">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding SignatureText}" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="LOCATION" Width="130">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding LocationText}" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="ACCOUNT" Width="160">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding User}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding User}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="PATH" Width="400">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Path}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+            </GridView>
+          </ListView.View>
+        </ListView>
+      </Grid>
+    </ContentControl>
+  </Grid>
+</UserControl>
