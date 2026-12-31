@@ -35,6 +35,14 @@ public partial class DashboardPage : UserControl
                 ? $"Threat data: version {data.Version} of {data.BuiltUtc.ToLocalTime():d} with {data.MalwareHashes:N0} known-malware fingerprints. It is more than 7 days old."
                 : $"Threat data: version {data.Version} of {data.BuiltUtc.ToLocalTime():d} with {data.MalwareHashes:N0} known-malware fingerprints.";
 
+        var drivers = _window.Model.Drivers;
+        var badDrivers = drivers.Count(d => d.Flag is DriverFlag.Malicious);
+        var weakDrivers = drivers.Count(d => d.Flag is DriverFlag.Vulnerable or DriverFlag.NotSigned);
+        DriverAlert.Visibility = badDrivers + weakDrivers > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DriverAlertText.Text = badDrivers > 0
+            ? (badDrivers == 1 ? "A known malicious kernel driver is running." : $"{badDrivers} known malicious kernel drivers are running.")
+            : (weakDrivers == 1 ? "1 running kernel driver is known vulnerable or not signed." : $"{weakDrivers} running kernel drivers are known vulnerable or not signed.");
+
         var counts = inventory.Processes.Where(p => p.Verdict is not null).GroupBy(p => p.Verdict!.Value).ToDictionary(g => g.Key, g => g.Count());
         int Count(Verdict verdict) => counts.GetValueOrDefault(verdict);
 
@@ -105,6 +113,8 @@ public partial class DashboardPage : UserControl
             _window.ShowProcesses(tile.Verdict, unsafeOnly: tile.Verdict is null);
         }
     }
+
+    private void OnShowDrivers(object sender, RoutedEventArgs e) => _window.ShowFlaggedDrivers();
 
     private void OnShowUnsafe(object sender, RoutedEventArgs e) => _window.ShowProcesses(null, unsafeOnly: true);
 

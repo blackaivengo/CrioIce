@@ -10,21 +10,25 @@ namespace CrioIce.Core;
 public static class LocalInspection
 {
     /// <summary>
-    /// An inventory builder for the current user, that user as an API client, and the installed
-    /// threat data (verified like the service verifies it; empty when none is installed).
+    /// Inventory builders for the current user (processes and drivers), that user as an API
+    /// client, and the installed threat data (verified like the service verifies it; empty when
+    /// none is installed).
     /// </summary>
-    public static (ProcessInventory Inventory, ApiClient Client, ThreatDataStore Threats) Create()
+    public static (ProcessInventory Inventory, ApiClient Client, ThreatDataStore Threats, DriverInventory Drivers) Create()
     {
         using var identity = WindowsIdentity.GetCurrent();
         var elevated = identity.IsSystem || new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         using var key = ThreatDataKey.Publisher();
         var threats = new ThreatDataStore(key);
         threats.TryLoad(ThreatDataStore.DefaultFile);
+        var files = new FileInspector(new AuthenticodeSignatures());
+        var folders = KnownFolders.Current();
         var inventory = new ProcessInventory(
             new WindowsProcessSource(),
-            new FileInspector(new AuthenticodeSignatures()),
-            new LocationClassifier(KnownFolders.Current()),
+            files,
+            new LocationClassifier(folders),
             new TrustClassifier(TrustedPublishers.Default, fullRights: elevated, threats));
-        return (inventory, new ApiClient(elevated, identity.User?.Value), threats);
+        var drivers = new DriverInventory(new WindowsDriverSource(), files, threats, folders.Windows);
+        return (inventory, new ApiClient(elevated, identity.User?.Value), threats, drivers);
     }
 }

@@ -105,4 +105,15 @@ public sealed class InventoryStore
         ArgumentNullException.ThrowIfNull(inventory);
         Volatile.Write(ref _current, inventory);
     }
+
+    private IReadOnlyList<DriverRecord> _drivers = [];
+
+    /// <summary>The running kernel drivers, as of the last look (they change rarely, so they are read less often).</summary>
+    public IReadOnlyList<DriverRecord> Drivers => Volatile.Read(ref _drivers);
+
+    public void SetDrivers(IReadOnlyList<DriverRecord> drivers)
+    {
+        ArgumentNullException.ThrowIfNull(drivers);
+        Volatile.Write(ref _drivers, drivers);
+    }
 }

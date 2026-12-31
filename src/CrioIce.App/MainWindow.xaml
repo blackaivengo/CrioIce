@@ -47,6 +47,7 @@
           <StackPanel>
             <RadioButton x:Name="NavDashboard" Content="Dashboard" Tag="{StaticResource IconDashboard}" Style="{StaticResource NavItem}" Checked="OnNav" />
             <RadioButton x:Name="NavProcesses" Content="Processes" Tag="{StaticResource IconProcesses}" Style="{StaticResource NavItem}" Checked="OnNav" />
+            <RadioButton x:Name="NavDrivers" Content="Drivers" Tag="{StaticResource IconDrivers}" Style="{StaticResource NavItem}" Checked="OnNav" />
           </StackPanel>
         </DockPanel>
       </Border>

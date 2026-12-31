@@ -18,6 +18,16 @@
         </DockPanel>
       </ContentControl>
 
+      <!-- Shown only when a running driver is known vulnerable, malicious or not signed. -->
+      <Border x:Name="DriverAlert" CornerRadius="14" Padding="18,12" Margin="0,-10,0,22" Visibility="Collapsed"
+              Background="{DynamicResource ChipFireBrush}" BorderBrush="{DynamicResource OutlineFireBrush}" BorderThickness="1">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Show drivers" Style="{StaticResource OutlineFireButton}" MinHeight="34" Click="OnShowDrivers" />
+          <TextBlock x:Name="DriverAlertText" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0"
+                     Foreground="{DynamicResource ChipFireTextBrush}" />
+        </DockPanel>
+      </Border>
+
       <!-- One tile per verdict; click one to see those processes. -->
       <ItemsControl x:Name="Tiles" Focusable="False" Margin="0,0,-14,12">
         <ItemsControl.ItemsPanel>

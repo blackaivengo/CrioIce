@@ -42,6 +42,8 @@ crioice list                   Every running process with its verdict
 crioice list --unsafe          Only processes that are not from a safe source
 crioice list --verdict <name>  system, trusted, signed-unknown, unsigned, suspicious, malicious
 crioice inspect <pid>          Everything known about one process, with the reasons
+crioice drivers                Every running kernel driver
+crioice drivers --flagged      Only drivers that are vulnerable, malicious or not signed
 ```
 
 Add `--json` for scripts. Add `--local` to inspect directly with your own rights instead of
@@ -102,7 +104,9 @@ A valid signature proves who signed a file, not that the file is safe.
 
 ## Privacy
 
-Nothing leaves the PC. The service answers only local, signed-in users, and it does not show an
+Nothing about the PC leaves it. The only connection CrioIce makes is a plain download of the
+public threat-data file from this repository's GitHub releases, every six hours; set
+`ThreatData:AutoUpdate` to `false` in the service's `appsettings.json` to switch that off. The service answers only local, signed-in users, and it does not show an
 ordinary user the command lines of other accounts' processes (Windows does not either).
 
 ## Layout
@@ -121,7 +125,7 @@ ordinary user the command lines of other accounts' processes (Windows does not e
 
 1. **Inventory** (done): service, local API, process snapshot, hashing, signature and origin checks, six verdicts, command line.
 2. **See it** (done): the desktop app with dashboard, process list and tree, process details.
-3. **Threat data** (this phase; the signed package, matching and tool are in, feeds and updater follow): signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
+3. **Threat data** (this phase): signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
 4. **Behaviour**: real-time events, heuristics engine, alerts.
 5. **Response**: suspend, terminate, quarantine, block and allow; tamper protection; the link with CrioFire.
 6. **Ship**: vulnerable-software check, reports, localization, installer, security audit, signed alpha.

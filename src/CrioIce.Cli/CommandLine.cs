@@ -11,11 +11,12 @@ public enum CliCommand
     Status,
     List,
     Inspect,
+    Drivers,
 }
 
 /// <summary>A parsed command line.</summary>
 /// <param name="Local">Inspect this PC directly, with this user's rights, instead of asking the service.</param>
-/// <param name="UnsafeOnly">List only processes that are not from a safe source.</param>
+/// <param name="UnsafeOnly">List only processes that are not from a safe source, or only flagged drivers.</param>
 /// <param name="Verdict">List only processes with this verdict.</param>
 public sealed record CliOptions(
     CliCommand Command,
@@ -39,6 +40,8 @@ public static class CommandLine
           crioice list --verdict <name>  Only one verdict: system, trusted, signed-unknown,
                                          unsigned, suspicious, malicious
           crioice inspect <pid>          Everything known about one process, with the reasons
+          crioice drivers                Every running kernel driver
+          crioice drivers --flagged      Only drivers that are vulnerable, malicious or not signed
           crioice version
 
         Options:
@@ -71,6 +74,9 @@ public static class CommandLine
             case "inspect":
                 command = CliCommand.Inspect;
                 break;
+            case "drivers":
+                command = CliCommand.Drivers;
+                break;
             default:
                 return Fail($"Unknown command '{args[0]}'.");
         }
@@ -86,6 +92,9 @@ public static class CommandLine
                     break;
                 case "--local":
                     options = options with { Local = true };
+                    break;
+                case "--flagged" when command == CliCommand.Drivers:
+                    options = options with { UnsafeOnly = true };
                     break;
                 case "--unsafe" when command == CliCommand.List:
                     options = options with { UnsafeOnly = true };

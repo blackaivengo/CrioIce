@@ -16,7 +16,7 @@ is sold to businesses. Status:
 | Source | License | Status |
 | --- | --- | --- |
 | CrioSoft's own entries | CrioSoft LLC | In use |
-| [LOLDrivers](https://www.loldrivers.io) | Apache 2.0 | Allowed with attribution; importer not written yet |
+| [LOLDrivers](https://www.loldrivers.io) | Apache 2.0 | In use, with attribution: `vulnerable-drivers.txt` |
 | [CISA KEV](https://github.com/cisagov/kev-data) | CC0 | Allowed; for the vulnerable-software check |
 | [MalwareBazaar](https://bazaar.abuse.ch) (abuse.ch) | Fair use; commercial use may need a subscription | Not used until abuse.ch confirms in writing |
 
@@ -30,6 +30,19 @@ crioice-data keygen --private K:\keys\crioice-threat-data.private.pem --public s
 crioice-data build --in threat-data --key K:\keys\crioice-threat-data.private.pem --out threat-data.bin
 crioice-data info --in threat-data.bin
 ```
+
+## Refreshing the driver list
+
+```powershell
+Invoke-WebRequest https://www.loldrivers.io/api/drivers.json -OutFile drivers.json
+crioice-data import-loldrivers --in drivers.json --out threat-data\vulnerable-drivers.txt
+```
+
+## Publishing
+
+`build/publish-threat-data.ps1 -Key <private key file>` builds the package, verifies it and
+uploads it as the file of the GitHub release `threat-data` (add `-DryRun` to stop before the
+upload). Every CrioIce service looks there every six hours.
 
 A PC uses the package at `%ProgramData%\CrioIce\threat-data.bin`. The service checks the
 signature against the public key compiled into it, and refuses a package older than one it has

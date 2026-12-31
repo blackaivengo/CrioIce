@@ -22,7 +22,10 @@ public sealed class ApiHandler(InventoryStore store, ThreatDataStore? threats = 
         switch (request.Command)
         {
             case ApiCommands.Status:
-                return new ApiResponse(true, Status: StatusOf(inventory, store.StartedUtc, threats));
+                return new ApiResponse(true, Status: StatusOf(inventory, store.StartedUtc, threats, store.Drivers));
+
+            case ApiCommands.Drivers:
+                return new ApiResponse(true, Drivers: store.Drivers);
 
             case ApiCommands.List:
                 return new ApiResponse(true, Processes: [.. inventory.Processes.Select(p => Redact(p, client))]);
@@ -43,7 +46,7 @@ public sealed class ApiHandler(InventoryStore store, ThreatDataStore? threats = 
         }
     }
 
-    public static ServiceStatus StatusOf(Inventory inventory, DateTime startedUtc, ThreatDataStore? threats = null)
+    public static ServiceStatus StatusOf(Inventory inventory, DateTime startedUtc, ThreatDataStore? threats = null, IReadOnlyList<DriverRecord>? drivers = null)
     {
         ArgumentNullException.ThrowIfNull(inventory);
         return new ServiceStatus(
@@ -55,7 +58,9 @@ public sealed class ApiHandler(InventoryStore store, ThreatDataStore? threats = 
             inventory.NotInspected,
             inventory.Counts(),
             threats is { Current.IsEmpty: false } ? threats.Current.Info : null,
-            threats?.State);
+            threats?.State,
+            drivers?.Count ?? 0,
+            drivers?.Count(d => d.Flag != DriverFlag.None) ?? 0);
     }
 
     /// <summary>
