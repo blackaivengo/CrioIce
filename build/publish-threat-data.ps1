@@ -39,8 +39,17 @@ if ($DryRun) {
     return
 }
 
-gh release view threat-data --repo $Repository *> $null
-if ($LASTEXITCODE -ne 0) {
+if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+    throw "The GitHub CLI (gh) is needed to publish: https://cli.github.com. The package is at $package."
+}
+
+# gh says "release not found" on its error stream; Windows PowerShell 5 would stop the script on that.
+$ErrorActionPreference = 'Continue'
+gh release view threat-data --repo $Repository 2>&1 | Out-Null
+$exists = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+
+if (-not $exists) {
     gh release create threat-data $package --repo $Repository --title 'Threat data' --latest=false `
         --notes 'The current CrioIce threat-data package. CrioIce downloads this file by itself and uses it only after checking CrioSoft''s signature. The file is replaced with each new version.'
 }
