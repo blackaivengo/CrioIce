@@ -48,6 +48,41 @@ internal static unsafe partial class Native
         public char* Buffer;
     }
 
+    public const uint ScManagerEnumerateService = 0x0004;
+    public const uint ServiceDriver = 0x0000000B;
+    public const uint ServiceActive = 0x00000001;
+    public const int ErrorMoreData = 234;
+
+    /// <summary>winsvc.h ENUM_SERVICE_STATUS_PROCESSW (with its SERVICE_STATUS_PROCESS written out).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ENUM_SERVICE_STATUS_PROCESSW
+    {
+        public char* lpServiceName;
+        public char* lpDisplayName;
+        public uint dwServiceType;
+        public uint dwCurrentState;
+        public uint dwControlsAccepted;
+        public uint dwWin32ExitCode;
+        public uint dwServiceSpecificExitCode;
+        public uint dwCheckPoint;
+        public uint dwWaitHint;
+        public uint dwProcessId;
+        public uint dwServiceFlags;
+    }
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    public static partial nint OpenSCManagerW(char* machine, char* database, uint access);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumServicesStatusExW(
+        nint manager, int infoLevel, uint serviceType, uint serviceState, byte* services, uint size,
+        uint* bytesNeeded, uint* servicesReturned, uint* resumeHandle, char* groupName);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseServiceHandle(nint handle);
+
     [LibraryImport("kernel32.dll", SetLastError = true)]
     public static partial nint CreateToolhelp32Snapshot(uint flags, uint processId);
 

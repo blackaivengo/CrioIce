@@ -11,14 +11,21 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(options => options.ServiceName = "crioice");
 builder.Services.AddSingleton<InventoryStore>();
 builder.Services.AddSingleton(_ => new ThreatDataStore(ThreatDataKey.Publisher()));
+builder.Services.AddSingleton<IFileInspector>(_ => new FileInspector(new AuthenticodeSignatures()));
+builder.Services.AddSingleton(services => new DriverInventory(
+    new WindowsDriverSource(),
+    services.GetRequiredService<IFileInspector>(),
+    services.GetRequiredService<ThreatDataStore>(),
+    KnownFolders.Current().Windows));
 builder.Services.AddSingleton(services => new ProcessInventory(
     new WindowsProcessSource(),
-    new FileInspector(new AuthenticodeSignatures()),
+    services.GetRequiredService<IFileInspector>(),
     new LocationClassifier(KnownFolders.Current()),
     new TrustClassifier(TrustedPublishers.Default, fullRights: true, services.GetRequiredService<ThreatDataStore>())));
 builder.Services.AddSingleton(services => new ApiHandler(services.GetRequiredService<InventoryStore>(), services.GetRequiredService<ThreatDataStore>()));
 builder.Services.AddHostedService<ThreatDataWorker>();
 builder.Services.AddHostedService<InventoryWorker>();
+builder.Services.AddHostedService<DriverWorker>();
 builder.Services.AddHostedService<ApiService>();
 
 var host = builder.Build();

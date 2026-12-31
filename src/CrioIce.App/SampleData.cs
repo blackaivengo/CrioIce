@@ -66,6 +66,28 @@ internal static class SampleData
         }
     }
 
+    /// <summary>Made-up drivers: mostly fine, one known vulnerable, one without a signature.</summary>
+    public static IReadOnlyList<DriverRecord> Drivers()
+    {
+        var windows = Signed("Microsoft Windows", "Microsoft Corporation", SignatureKind.Catalog);
+        return
+        [
+            Driver("ACPI", "Microsoft ACPI Driver", @"C:\Windows\System32\drivers\ACPI.sys", windows, DriverFlag.None, null),
+            Driver("disk", "Disk Driver", @"C:\Windows\System32\drivers\disk.sys", windows, DriverFlag.None, null),
+            Driver("Ntfs", "NTFS", @"C:\Windows\System32\drivers\Ntfs.sys", windows, DriverFlag.None, null),
+            Driver("Tcpip", "TCP/IP Protocol Driver", @"C:\Windows\System32\drivers\tcpip.sys", windows, DriverFlag.None, null),
+            Driver("nvlddmkm", "Display adapter", @"C:\Windows\System32\DriverStore\FileRepository\nv_dispi.inf_amd64\nvlddmkm.sys",
+                Signed("NVIDIA Corporation", "NVIDIA Corporation"), DriverFlag.None, null),
+            Driver("RTCore64", "RTCore64", @"C:\Program Files (x86)\Tuning Tool\RTCore64.sys", Signed("Example Hardware Co.", "Example Hardware Co."), DriverFlag.Vulnerable,
+                "Known vulnerable driver (Vulnerable driver: RTCore64.sys). Attackers load drivers like this to get into the Windows kernel; update or remove the software it belongs to."),
+            Driver("oldcam", "Legacy camera filter", @"C:\Windows\System32\drivers\oldcam.sys", SignatureInfo.NotSigned, DriverFlag.NotSigned,
+                "The driver file has no valid signature. Windows normally refuses such drivers."),
+        ];
+
+        static DriverRecord Driver(string name, string display, string path, SignatureInfo signature, DriverFlag flag, string? finding) =>
+            new(name, display, path, new FileFacts(path, true, 482_304, Company: signature.Organization), signature, flag, finding);
+    }
+
     private static SignatureInfo Signed(string signer, string organization, SignatureKind kind = SignatureKind.Embedded) =>
         new(SignatureState.Valid, kind, 0, signer, organization, "Example Code Signing CA",
             new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc),

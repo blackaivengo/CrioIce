@@ -1,0 +1,72 @@
+<UserControl x:Class="CrioIce.App.Pages.DriversPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,14"
+               Text="Kernel drivers run inside Windows itself, with more power than any program. CrioIce checks each running driver's signature and looks it up in the list of drivers known to be vulnerable or malicious." />
+
+    <DockPanel Grid.Row="1" Margin="0,0,0,16">
+      <Border DockPanel.Dock="Left" Style="{StaticResource SegGroup}">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton x:Name="ShowAll" Content="All" GroupName="DriverFilter" Style="{StaticResource SegItem}" IsChecked="True" Click="OnFilter" />
+          <RadioButton x:Name="ShowFlagged" Content="With a finding" GroupName="DriverFilter" Style="{StaticResource SegItem}" Click="OnFilter" />
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name="CountText" Style="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+    </DockPanel>
+
+    <ContentControl Grid.Row="2" Style="{StaticResource IceCard}" Padding="22,14,22,18">
+      <Grid>
+        <TextBlock x:Name="Empty" Style="{StaticResource Muted}" Margin="0,12,0,0" Visibility="Collapsed" TextWrapping="Wrap" />
+        <ListView x:Name="Table" SelectionMode="Single" AutomationProperties.Name="Running kernel drivers">
+          <ListView.View>
+            <GridView>
+              <GridViewColumn Header="FINDING" Width="150" CellTemplate="{StaticResource VerdictBadge}" />
+              <GridViewColumn Header="DRIVER" Width="170">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" ToolTip="{Binding Finding}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="DESCRIPTION" Width="230">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Description}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="PUBLISHER" Width="220">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Publisher}" ToolTip="{Binding Publisher}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="WHAT WAS FOUND" Width="420">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Finding}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding Finding}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+              <GridViewColumn Header="FILE" Width="460">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Path}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
+            </GridView>
+          </ListView.View>
+        </ListView>
+      </Grid>
+    </ContentControl>
+  </Grid>
+</UserControl>

@@ -6,18 +6,24 @@ using CrioIce.Core.Api;
 namespace CrioIce.App;
 
 /// <summary>
-/// The app's data: the newest inventory, fetched every few seconds on a background thread from
-/// the service (or by inspecting directly), and handed to the pages on the UI thread.
+/// The app's data: the newest inventory of processes and drivers, fetched every few seconds on a
+/// background thread from the service (or by inspecting directly), and handed to the pages on
+/// the UI thread.
 /// </summary>
 internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposable
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
+
+    /// <summary>Inspecting directly, the drivers are read again every this many turns: they change rarely.</summary>
+    private const int LocalDriverTurns = 24;
 
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _poke = new(0);
     private CrioIceClient? _client;
     private ProcessInventory? _local;
     private ThreatDataStore? _localThreats;
+    private DriverInventory? _localDrivers;
+    private int _turn;
     private volatile DataMode _mode = mode;
     private bool _started;
 
@@ -27,6 +33,9 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
     public DataMode Mode => _mode;
 
     public Inventory Inventory { get; private set; } = Inventory.Empty;
+
+    /// <summary>The running kernel drivers.</summary>
+    public IReadOnlyList<DriverRecord> Drivers { get; private set; } = [];
 
     /// <summary>The threat data the source uses; null when none is installed (or the source does not say).</summary>
     public ThreatDataInfo? ThreatData { get; private set; }
@@ -75,15 +84,20 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
         {
             while (!token.IsCancellationRequested)
             {
-                var (connected, inventory, threatData) = Fetch();
+                var fetched = Fetch();
                 _ = dispatcher.BeginInvoke(() =>
                 {
-                    Connected = connected;
+                    Connected = fetched.Connected;
                     Loaded = true;
-                    if (inventory is not null)
+                    if (fetched.Inventory is not null)
                     {
-                        Inventory = inventory;
-                        ThreatData = threatData;
+                        Inventory = fetched.Inventory;
+                        ThreatData = fetched.ThreatData;
+                    }
+
+                    if (fetched.Drivers is not null)
+                    {
+                        Drivers = fetched.Drivers;
                     }
 
                     Updated?.Invoke(this, EventArgs.Empty);
@@ -102,38 +116,45 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
         }
     }
 
-    private (bool Connected, Inventory? Inventory, ThreatDataInfo? ThreatData) Fetch()
+    private Fetched Fetch()
     {
         try
         {
             switch (_mode)
             {
                 case DataMode.Sample:
-                    return (true, SampleData.Create(), null);
+                    return new Fetched(true, SampleData.Create(), null, SampleData.Drivers());
 
                 case DataMode.Local:
                     if (_local is null)
                     {
-                        (_local, _, _localThreats) = LocalInspection.Create();
+                        (_local, _, _localThreats, _localDrivers) = LocalInspection.Create();
                     }
 
-                    return (true, _local.Build(DateTime.UtcNow), _localThreats is { Current.IsEmpty: false } ? _localThreats.Current.Info : null);
+                    var inventory = _local.Build(DateTime.UtcNow);
+                    var localDrivers = _turn++ % LocalDriverTurns == 0 ? _localDrivers?.Build() : null;
+                    return new Fetched(true, inventory, _localThreats is { Current.IsEmpty: false } ? _localThreats.Current.Info : null, localDrivers);
 
                 default:
                     _client ??= CrioIceClient.TryConnect(timeoutMs: 800);
                     if (_client is null)
                     {
-                        return (false, null, null);
+                        return Fetched.Offline;
                     }
 
                     var list = _client.Send(new ApiRequest(ApiCommands.List));
                     var status = _client.Send(new ApiRequest(ApiCommands.Status));
+                    var drivers = _client.Send(new ApiRequest(ApiCommands.Drivers));
                     if (!list.Ok || list.Processes is null || status.Status is null)
                     {
-                        return (false, null, null);
+                        return Fetched.Offline;
                     }
 
-                    return (true, new Inventory(list.Processes, status.Status.LastScanUtc ?? DateTime.MinValue, status.Status.ScanMs), status.Status.ThreatData);
+                    return new Fetched(
+                        true,
+                        new Inventory(list.Processes, status.Status.LastScanUtc ?? DateTime.MinValue, status.Status.ScanMs),
+                        status.Status.ThreatData,
+                        drivers.Drivers);   // null from an older service: the list is left as it is
             }
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
@@ -141,7 +162,13 @@ internal sealed class AppModel(DataMode mode, Dispatcher dispatcher) : IDisposab
             // The service went away mid-answer: connect again at the next turn.
             _client?.Dispose();
             _client = null;
-            return (false, null, null);
+            return Fetched.Offline;
         }
+    }
+
+    /// <summary>What one fetch brought. A null part was not fetched this time and stays as it is.</summary>
+    private sealed record Fetched(bool Connected, Inventory? Inventory, ThreatDataInfo? ThreatData, IReadOnlyList<DriverRecord>? Drivers)
+    {
+        public static Fetched Offline { get; } = new(false, null, null, null);
     }
 }

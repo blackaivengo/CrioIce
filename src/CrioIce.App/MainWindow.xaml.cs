@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly AppModel _model;
     private readonly DashboardPage _dashboard;
     private readonly ProcessesPage _processes;
+    private readonly DriversPage _driversPage;
 
     internal MainWindow(AppOptions options)
     {
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
         _model = new AppModel(options.Mode, Dispatcher);
         _dashboard = new DashboardPage(this);
         _processes = new ProcessesPage(this);
+        _driversPage = new DriversPage();
         _model.Updated += (_, _) => ShowData();
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) =>
@@ -34,6 +36,10 @@ public partial class MainWindow : Window
         if (options.Page == "processes")
         {
             NavProcesses.IsChecked = true;
+        }
+        else if (options.Page == "drivers")
+        {
+            NavDrivers.IsChecked = true;
         }
         else
         {
@@ -52,6 +58,13 @@ public partial class MainWindow : Window
         NavProcesses.IsChecked = true;
     }
 
+    /// <summary>Opens the Drivers page showing the drivers with a finding.</summary>
+    internal void ShowFlaggedDrivers()
+    {
+        _driversPage.ShowFlaggedOnly(true);
+        NavDrivers.IsChecked = true;
+    }
+
     /// <summary>Opens the details of one process in its own window.</summary>
     internal ProcessDetailsWindow ShowDetails(ProcessRecord process)
     {
@@ -67,6 +80,9 @@ public partial class MainWindow : Window
         NavProcesses.IsChecked = true;
         _processes.ShowTree(true);
         _processes.ShowTree(false);
+        NavDrivers.IsChecked = true;
+        _driversPage.ShowFlaggedOnly(true);
+        _driversPage.ShowFlaggedOnly(false);
         NavDashboard.IsChecked = true;
         UpdateLayout();
         foreach (var process in _model.Inventory.Processes)
@@ -79,7 +95,7 @@ public partial class MainWindow : Window
 
     private void OnNav(object sender, RoutedEventArgs e)
     {
-        if (_dashboard is null || _processes is null)
+        if (_dashboard is null || _processes is null || _driversPage is null)
         {
             return;   // raised while the window is still being built
         }
@@ -88,6 +104,11 @@ public partial class MainWindow : Window
         {
             PageHost.Content = _processes;
             PageTitle.Text = "Processes";
+        }
+        else if (ReferenceEquals(sender, NavDrivers))
+        {
+            PageHost.Content = _driversPage;
+            PageTitle.Text = "Drivers";
         }
         else
         {
@@ -131,6 +152,10 @@ public partial class MainWindow : Window
         if (ReferenceEquals(PageHost.Content, _processes))
         {
             _processes.Show(inventory);
+        }
+        else if (ReferenceEquals(PageHost.Content, _driversPage))
+        {
+            _driversPage.Show(_model.Drivers, _model.Loaded);
         }
         else
         {

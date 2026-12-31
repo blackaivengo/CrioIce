@@ -20,6 +20,10 @@ const string Usage = """
           from the folder and writes the signed package. The version defaults to the current
           UTC date and time (yyyyMMddHHmm) and must rise with every published package.
 
+      crioice-data import-loldrivers --in <drivers.json> --out <vulnerable-drivers.txt>
+          Rewrites the vulnerable-driver list from LOLDrivers' published data
+          (https://www.loldrivers.io/api/drivers.json, Apache License 2.0).
+
       crioice-data info --in <package> [--key <public file>]
           Verifies the package (with the key built into this tool unless one is given)
           and prints its version, date, sources and counts.
@@ -49,10 +53,11 @@ try
         "keygen" => KeyGen(),
         "build" => Build(),
         "info" => Info(),
+        "import-loldrivers" => ImportLolDrivers(),
         _ => Fail($"Unknown command '{args[0]}'.", usage: true),
     };
 }
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidDataException or FormatException)
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidDataException or FormatException or System.Text.Json.JsonException)
 {
     return Fail(ex.Message);
 }
@@ -142,6 +147,39 @@ int Info()
 
     Print(ThreatData.Load(File.ReadAllBytes(input), key).Info);
     Console.WriteLine("The signature is valid.");
+    return 0;
+}
+
+int ImportLolDrivers()
+{
+    if (!options.TryGetValue("in", out var input) || !options.TryGetValue("out", out var output))
+    {
+        return Fail("import-loldrivers needs --in and --out.", usage: true);
+    }
+
+    using var stream = File.OpenRead(input);
+    var entries = LolDrivers.Read(stream);
+    if (entries.Count < 100)
+    {
+        return Fail($"Only {entries.Count} drivers were found in {input}: that does not look like LOLDrivers' data. Nothing was written.");
+    }
+
+    using (var writer = new StreamWriter(output))
+    {
+        writer.NewLine = "\n";
+        writer.WriteLine("# Vulnerable or malicious drivers, by SHA-256. Format: <sha256> <name>");
+        writer.WriteLine("#");
+        writer.WriteLine("# From LOLDrivers (https://www.loldrivers.io, https://github.com/magicsword-io/LOLDrivers),");
+        writer.WriteLine($"# Apache License 2.0, imported {DateTime.UtcNow:yyyy-MM-dd}. Refresh with: crioice-data import-loldrivers");
+        writer.WriteLine("# A name starting with \"Malicious driver\" is malware; \"Vulnerable driver\" is a legitimate driver with a flaw attackers abuse.");
+        writer.WriteLine();
+        foreach (var (hash, label) in entries.OrderBy(e => e.Key, StringComparer.Ordinal))
+        {
+            writer.WriteLine($"{hash} {label}");
+        }
+    }
+
+    Console.WriteLine($"Written: {Path.GetFullPath(output)} ({entries.Count:N0} drivers, {entries.Count(e => e.Value.StartsWith(DriverInventory.MaliciousPrefix, StringComparison.Ordinal)):N0} of them malicious)");
     return 0;
 }
 

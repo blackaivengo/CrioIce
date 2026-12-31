@@ -38,6 +38,15 @@ public sealed class CommandLineTests
     }
 
     [Fact]
+    public void DriversTakesItsFilter()
+    {
+        Assert.Equal(CliCommand.Drivers, CommandLine.Parse(["drivers"]).Command);
+        Assert.True(CommandLine.Parse(["drivers", "--flagged", "--json"]).UnsafeOnly);
+        Assert.NotNull(CommandLine.Parse(["drivers", "--unsafe"]).Error);
+        Assert.NotNull(CommandLine.Parse(["list", "--flagged"]).Error);
+    }
+
+    [Fact]
     public void InspectNeedsAProcessId()
     {
         Assert.Equal(1234, CommandLine.Parse(["inspect", "1234"]).Pid);

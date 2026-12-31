@@ -10,6 +10,7 @@ public static class ApiCommands
     public const string Status = "status";
     public const string List = "list";
     public const string Inspect = "inspect";
+    public const string Drivers = "drivers";
 }
 
 /// <summary>A request: one line of JSON.</summary>
@@ -26,7 +27,9 @@ public sealed record ServiceStatus(
     int NotInspected,
     IReadOnlyDictionary<string, int> Counts,
     ThreatDataInfo? ThreatData = null,
-    string? ThreatDataState = null);
+    string? ThreatDataState = null,
+    int Drivers = 0,
+    int FlaggedDrivers = 0);
 
 /// <summary>A response: one line of JSON.</summary>
 public sealed record ApiResponse(
@@ -34,7 +37,8 @@ public sealed record ApiResponse(
     string? Error = null,
     ServiceStatus? Status = null,
     IReadOnlyList<ProcessRecord>? Processes = null,
-    ProcessRecord? Process = null)
+    ProcessRecord? Process = null,
+    IReadOnlyList<DriverRecord>? Drivers = null)
 {
     public static ApiResponse Failure(string error) => new(false, error);
 }

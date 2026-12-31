@@ -69,6 +69,10 @@ internal static class BuildChecks
                 var worst = window.Model.Inventory.Processes.OrderByDescending(p => Core.ProcessFilter.Severity(p.Verdict)).First();
                 subject = window.ShowDetails(worst);
             }
+            else if (options.Page == "drivers")
+            {
+                // The page is chosen at start; nothing more to do.
+            }
             else if (options.Page == "tree")
             {
                 window.ShowProcesses(null, unsafeOnly: false);

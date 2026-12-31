@@ -117,6 +117,43 @@ internal static class VerdictUi
     };
 }
 
+/// <summary>One driver as a row of a list. Its finding is shown with the same badge as a verdict.</summary>
+internal sealed class DriverRow(DriverRecord driver)
+{
+    private static Verdict ColorOf(DriverFlag flag) => flag switch
+    {
+        DriverFlag.Malicious => Verdict.Malicious,
+        DriverFlag.Vulnerable => Verdict.Suspicious,
+        DriverFlag.NotSigned => Verdict.Unsigned,
+        _ => Verdict.Trusted,
+    };
+
+    public DriverRecord Driver { get; } = driver;
+
+    public string Name { get; } = driver.Name;
+
+    public string Description { get; } = driver.DisplayName ?? string.Empty;
+
+    public string Publisher { get; } = driver.Signature is { IsValid: true, Signer: { } signer } ? signer
+        : driver.File?.Company is { } company ? $"{company} (unverified)" : string.Empty;
+
+    public string Path { get; } = driver.Path ?? string.Empty;
+
+    public string Finding { get; } = driver.Finding ?? string.Empty;
+
+    public string VerdictLabel { get; } = driver.Flag switch
+    {
+        DriverFlag.Malicious => "Malicious",
+        DriverFlag.Vulnerable => "Vulnerable",
+        DriverFlag.NotSigned => "Not signed",
+        _ => "No finding",
+    };
+
+    public Brush VerdictBrush { get; } = VerdictUi.BrushOf(ColorOf(driver.Flag));
+
+    public Brush ChipBrush { get; } = VerdictUi.ChipOf(ColorOf(driver.Flag));
+}
+
 /// <summary>One process as a row of a list: texts and colors ready to show.</summary>
 internal sealed class ProcessRow(ProcessRecord process, int depth = 0)
 {

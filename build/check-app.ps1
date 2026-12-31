@@ -59,6 +59,7 @@ if ($Screenshots) {
             @{ Page = 'dashboard'; Theme = 'light' },
             @{ Page = 'processes'; Theme = 'dark' },
             @{ Page = 'tree'; Theme = 'light' },
+            @{ Page = 'drivers'; Theme = 'dark' },
             @{ Page = 'details'; Theme = 'dark' },
             @{ Page = 'details'; Theme = 'light' })) {
         $file = Join-Path $folder "$($shot.Page)-$($shot.Theme).png"

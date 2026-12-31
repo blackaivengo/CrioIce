@@ -29,6 +29,7 @@ var request = options.Command switch
 {
     CliCommand.Status => new ApiRequest(ApiCommands.Status),
     CliCommand.Inspect => new ApiRequest(ApiCommands.Inspect, options.Pid),
+    CliCommand.Drivers => new ApiRequest(ApiCommands.Drivers),
     _ => new ApiRequest(ApiCommands.List),
 };
 
@@ -67,6 +68,11 @@ if (response.Processes is { } all && (options.UnsafeOnly || options.Verdict is n
     };
 }
 
+if (response.Drivers is { } allDrivers && options.UnsafeOnly)
+{
+    response = response with { Drivers = [.. allDrivers.Where(d => d.Flag != DriverFlag.None)] };
+}
+
 if (options.Json)
 {
     Console.WriteLine(ApiJson.SerializeIndented(response));
@@ -91,6 +97,10 @@ else if (response.Processes is { } processes)
 {
     Output.Table(processes);
 }
+else if (response.Drivers is { } drivers)
+{
+    Output.Drivers(drivers);
+}
 
 return 0;
 
@@ -99,9 +109,14 @@ internal static class Local
 {
     public static ApiResponse Answer(ApiRequest request)
     {
-        var (inventory, client, threats) = LocalInspection.Create();
+        var (inventory, client, threats, drivers) = LocalInspection.Create();
         var store = new InventoryStore();
         store.Set(inventory.Build(DateTime.UtcNow));
+        if (request.Command is ApiCommands.Drivers or ApiCommands.Status)
+        {
+            store.SetDrivers(drivers.Build());
+        }
+
         return new ApiHandler(store, threats).Handle(request, client);
     }
 }
@@ -135,6 +150,9 @@ internal static class Output
             Console.WriteLine($"  {CommandLine.Label(null),-26}{status.NotInspected}");
         }
 
+        Console.WriteLine(status.FlaggedDrivers > 0
+            ? $"  Drivers       {status.Drivers} running, {status.FlaggedDrivers} flagged (see: crioice drivers --flagged)"
+            : $"  Drivers       {status.Drivers} running, none flagged");
         Console.WriteLine(status.ThreatData is { } data
             ? $"  Threat data   version {data.Version} of {data.BuiltUtc.ToLocalTime():yyyy-MM-dd} ({data.MalwareHashes:N0} malware files, {data.BadSigners:N0} signers, {data.VulnerableDrivers:N0} drivers)"
             : $"  Threat data   none: {status.ThreatDataState ?? "known malware is not recognised"}");
@@ -151,6 +169,32 @@ internal static class Output
 
         Console.WriteLine();
         Console.WriteLine($"{processes.Count} processes.");
+    }
+
+    public static void Drivers(IReadOnlyList<DriverRecord> drivers)
+    {
+        Console.WriteLine($"{"Finding",-18} {"Name",-24} {"Publisher",-34} Path");
+        foreach (var d in drivers.OrderByDescending(x => x.Flag).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var finding = d.Flag switch
+            {
+                DriverFlag.Malicious => "Malicious",
+                DriverFlag.Vulnerable => "Vulnerable",
+                DriverFlag.NotSigned => "Not signed",
+                _ => "-",
+            };
+            var publisher = d.Signature is { IsValid: true, Signer: { } signer } ? signer : string.Empty;
+            Write(
+                d.Flag switch { DriverFlag.Malicious => Verdict.Malicious, DriverFlag.Vulnerable => Verdict.Suspicious, DriverFlag.NotSigned => Verdict.Unsigned, _ => null },
+                $"{finding,-18} {Fit(d.Name, 24),-24} {Fit(publisher, 34),-34} {Printable(d.Path ?? string.Empty)}");
+            if (d.Finding is not null)
+            {
+                Console.WriteLine($"{string.Empty,-18} {Printable(d.Finding)}");
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"{drivers.Count} drivers.");
     }
 
     public static void Details(ProcessRecord p)
