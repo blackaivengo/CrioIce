@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore CrioIce.slnx
+
+      - name: Build
+        run: dotnet build CrioIce.slnx --configuration Release --no-restore
+
+      # Runners are administrators, so the tests against real Windows read every process.
+      - name: Test
+        run: dotnet test --project tests/CrioIce.Tests --configuration Release --no-build --no-progress
+
+      # The command line inspecting the runner itself: a look at real verdicts in the log.
+      - name: Inventory of the runner
+        shell: pwsh
+        run: |
+          $cli = Get-ChildItem src/CrioIce.Cli/bin/Release -Recurse -Filter crioice.exe | Select-Object -First 1
+          & $cli.FullName status --local
+          & $cli.FullName list --local --unsafe

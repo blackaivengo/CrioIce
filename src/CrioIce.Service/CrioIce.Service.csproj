@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>CrioIce.Service</RootNamespace>
+    <AssemblyName>crioice-svc</AssemblyName>
+    <UserSecretsId>crioice-svc</UserSecretsId>
+    <!-- A service that runs for months on every PC: memory matters more than throughput. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Give memory back to Windows instead of keeping it for later (0 = never compacts for this, 9 = most eager). -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CrioIce.Core\CrioIce.Core.csproj" />
+  </ItemGroup>
+
+</Project>

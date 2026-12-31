@@ -1,0 +1,123 @@
+# CrioIce
+
+**Security monitoring for Windows, by CrioSoft LLC.** CrioIce looks at every process running on
+a PC and gives each one a plain verdict, with the evidence behind it: is it part of Windows, who
+signed it, where did it come from, and is anything about it wrong?
+
+CrioIce is the "ice" to [CrioFire Private Firewall](https://github.com/blackaivengo/CrioFire)'s
+"fire": a separate product on the same stack (C#, .NET 10, x64 and ARM64, Windows 10 and later,
+Windows Server included).
+
+> **Status: phase 1 of 6, in development.** This phase reads and judges; it does not block,
+> stop or quarantine anything yet, and it has no threat database yet. Do not rely on it as
+> protection. See [the roadmap](#roadmap).
+
+## What phase 1 does
+
+- A Windows service (`crioice-svc.exe`, service name `crioice`) inventories the running
+  processes every few seconds.
+- For each process it reads the program path, command line, parent, account, session, integrity
+  level and start time, then inspects the program file once: SHA-256, version details,
+  Authenticode signature (in the file or through a Windows security catalog), where the file is,
+  and whether it was downloaded from the internet.
+- It gives each process one of six verdicts, with reasons:
+
+  | Verdict | Meaning |
+  | --- | --- |
+  | System | Part of Windows: signed by Windows and in the Windows folder |
+  | Trusted | Validly signed by a known publisher |
+  | Signed, unknown publisher | Validly signed, but CrioIce has no rating for the publisher yet |
+  | Unsigned | No valid signature |
+  | Suspicious | Something is wrong: a tampered or revoked signature, a Windows program's name in the wrong place, a program file that is gone |
+  | Malicious | Known bad. Needs the threat database (phase 3) |
+
+- A command line tool (`crioice.exe`) shows the result. It talks to the service over a local
+  named pipe (`\\.\pipe\crioice`) and needs no administrator rights.
+
+## Command line
+
+```
+crioice status                 How the service is doing and the count per verdict
+crioice list                   Every running process with its verdict
+crioice list --unsafe          Only processes that are not from a safe source
+crioice list --verdict <name>  system, trusted, signed-unknown, unsigned, suspicious, malicious
+crioice inspect <pid>          Everything known about one process, with the reasons
+```
+
+Add `--json` for scripts. Add `--local` to inspect directly with your own rights instead of
+asking the service: handy before the service is installed. Without administrator rights, `--local`
+cannot read other accounts' processes and lists them as "Not inspected".
+
+## Build and test
+
+Needs the .NET 10 SDK on Windows.
+
+```powershell
+dotnet build CrioIce.slnx -c Release
+dotnet test --project tests/CrioIce.Tests -c Release
+```
+
+Try it without installing anything (from an elevated terminal to see every process):
+
+```powershell
+src\CrioIce.Cli\bin\Release\net10.0-windows\crioice.exe list --local
+```
+
+Run the service for development from an **administrator** terminal, and query it from any other
+terminal:
+
+```powershell
+src\CrioIce.Service\bin\Release\net10.0-windows\crioice-svc.exe
+crioice status
+```
+
+Install it as a real service (administrator; an installer comes in phase 6):
+
+```powershell
+sc.exe create crioice binPath= "C:\full\path\to\crioice-svc.exe" start= auto DisplayName= "CrioIce"
+sc.exe start crioice
+```
+
+Remove it again with `sc.exe stop crioice` and `sc.exe delete crioice`.
+
+## What CrioIce can and cannot do
+
+CrioIce works in user mode, without a kernel driver. It sees a process moments after it starts,
+not before, and from phase 5 it can suspend, stop and quarantine, but it cannot keep a file from
+running its first instructions. Malware that already has administrator rights can interfere with
+any user-mode monitor. CrioIce's verdicts are evidence, not guarantees, and it works beside
+Microsoft Defender rather than replacing an antivirus.
+
+A valid signature proves who signed a file, not that the file is safe.
+
+## Privacy
+
+Nothing leaves the PC. The service answers only local, signed-in users, and it does not show an
+ordinary user the command lines of other accounts' processes (Windows does not either).
+
+## Layout
+
+| Project | What it is |
+| --- | --- |
+| `src/CrioIce.Core` | Process reader, file inspector, signature check, trust classifier, local API |
+| `src/CrioIce.Service` | `crioice-svc.exe`, the Windows service |
+| `src/CrioIce.Cli` | `crioice.exe`, the command line |
+| `tests/CrioIce.Tests` | Unit tests, and read-only tests against the real Windows they run on |
+
+## Roadmap
+
+1. **Inventory** (this phase): service, local API, process snapshot, hashing, signature and origin checks, six verdicts, command line.
+2. **See it**: the desktop app with dashboard, process list and tree, process details.
+3. **Threat data**: signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
+4. **Behaviour**: real-time events, heuristics engine, alerts.
+5. **Response**: suspend, terminate, quarantine, block and allow; tamper protection; the link with CrioFire.
+6. **Ship**: vulnerable-software check, reports, localization, installer, security audit, signed alpha.
+
+## License
+
+CrioIce will use the same model as CrioFire: source-available under the PolyForm Noncommercial
+License 1.0.0 with CrioSoft's additional permissions, free for personal use, with paid licenses
+for businesses. The license files are not in this repository yet; until they are, all rights are
+reserved by CrioSoft LLC.
+
+Website: <https://crioice.net> (coming). Contact: <support@criosoft.com>.

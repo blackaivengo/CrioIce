@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>CrioIce.Core</RootNamespace>
+    <AssemblyName>CrioIce.Core</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- 64-bit only (x64 and ARM64): the process reader assumes 64-bit Windows structures. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CrioIce.Tests" />
+  </ItemGroup>
+
+</Project>

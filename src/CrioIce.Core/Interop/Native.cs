@@ -1,0 +1,91 @@
+using System.Runtime.InteropServices;
+
+namespace CrioIce.Core.Interop;
+
+/// <summary>
+/// The Windows calls CrioIce makes to look at processes. Structs keep their Windows SDK names
+/// and layouts (tlhelp32.h, winternl.h); everything is passed by pointer, so nothing is marshalled.
+/// </summary>
+internal static unsafe partial class Native
+{
+    public const uint Th32csSnapProcess = 0x00000002;
+    public const uint ProcessQueryLimitedInformation = 0x1000;
+    public const uint TokenQuery = 0x0008;
+
+    /// <summary>TOKEN_INFORMATION_CLASS values.</summary>
+    public const int TokenUser = 1;
+    public const int TokenElevation = 20;
+    public const int TokenIntegrityLevel = 25;
+
+    /// <summary>PROCESSINFOCLASS ProcessCommandLineInformation (Windows 8.1 and later).</summary>
+    public const int ProcessCommandLineInformation = 60;
+
+    public static readonly nint InvalidHandleValue = -1;
+
+    /// <summary>tlhelp32.h PROCESSENTRY32W.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESSENTRY32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public nuint th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        public fixed char szExeFile[260];
+    }
+
+    /// <summary>winternl.h UNICODE_STRING.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct UNICODE_STRING
+    {
+        public ushort Length;
+        public ushort MaximumLength;
+        public char* Buffer;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial nint CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool Process32FirstW(nint snapshot, PROCESSENTRY32W* entry);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool Process32NextW(nint snapshot, PROCESSENTRY32W* entry);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint processId);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool QueryFullProcessImageNameW(nint process, uint flags, char* name, uint* size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetProcessTimes(nint process, long* creation, long* exit, long* kernel, long* user);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ProcessIdToSessionId(uint processId, uint* sessionId);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool OpenProcessToken(nint process, uint access, nint* token);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetTokenInformation(nint token, int informationClass, void* information, uint length, uint* returnLength);
+
+    /// <summary>Returns an NTSTATUS: zero or positive on success.</summary>
+    [LibraryImport("ntdll.dll")]
+    public static partial int NtQueryInformationProcess(nint process, int informationClass, void* information, uint length, uint* returnLength);
+}

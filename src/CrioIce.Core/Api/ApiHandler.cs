@@ -1,0 +1,80 @@
+using System.Reflection;
+
+namespace CrioIce.Core.Api;
+
+/// <summary>
+/// Answers API requests from the newest inventory. Pure logic, unit-tested: it touches neither
+/// the pipe nor Windows.
+/// </summary>
+public sealed class ApiHandler(InventoryStore store)
+{
+    public static string ProductVersion { get; } =
+        typeof(ApiHandler).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(ApiHandler).Assembly.GetName().Version?.ToString()
+        ?? "0.0.0";
+
+    public ApiResponse Handle(ApiRequest request, ApiClient client)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(client);
+        var inventory = store.Current;
+        switch (request.Command)
+        {
+            case ApiCommands.Status:
+                return new ApiResponse(true, Status: StatusOf(inventory, store.StartedUtc));
+
+            case ApiCommands.List:
+                return new ApiResponse(true, Processes: [.. inventory.Processes.Select(p => Redact(p, client))]);
+
+            case ApiCommands.Inspect:
+                if (request.Pid is not { } pid)
+                {
+                    return ApiResponse.Failure("inspect needs a process ID.");
+                }
+
+                var found = inventory.Processes.FirstOrDefault(p => p.Pid == pid);
+                return found is null
+                    ? ApiResponse.Failure($"No running process has the ID {pid}.")
+                    : new ApiResponse(true, Process: Redact(found, client));
+
+            default:
+                return ApiResponse.Failure("Unknown command.");
+        }
+    }
+
+    public static ServiceStatus StatusOf(Inventory inventory, DateTime startedUtc)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        return new ServiceStatus(
+            ProductVersion,
+            startedUtc,
+            inventory.TakenUtc == DateTime.MinValue ? null : inventory.TakenUtc,
+            inventory.DurationMs,
+            inventory.Processes.Count,
+            inventory.NotInspected,
+            inventory.Counts());
+    }
+
+    /// <summary>
+    /// What this caller may see of a process. Windows does not show an ordinary user the command
+    /// lines of other accounts' processes (they can hold passwords and private paths), and the
+    /// service must not become a way around that. The verdict, publisher and path stay visible:
+    /// they are what "is this PC safe?" needs. Elevated administrators see everything.
+    /// </summary>
+    public static ProcessRecord Redact(ProcessRecord process, ApiClient client)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        ArgumentNullException.ThrowIfNull(client);
+        var own = client.UserSid is not null && string.Equals(client.UserSid, process.UserSid, StringComparison.Ordinal);
+        if (client.Elevated || own)
+        {
+            return process;
+        }
+
+        return process with
+        {
+            CommandLine = null,
+            Zone = process.Zone is null ? null : new ZoneInfo(process.Zone.ZoneId),   // the zone, not where it was downloaded from
+        };
+    }
+}

@@ -1,0 +1,244 @@
+using System.Security.Principal;
+using CrioIce.Cli;
+using CrioIce.Core;
+using CrioIce.Core.Api;
+
+// crioice.exe: reads CrioIce's view of the running processes. By default it asks the service
+// over \\.\pipe\crioice and needs no administrator rights; --local inspects directly instead.
+// Exit codes: 0 fine, 1 the request failed, 2 wrong usage, 3 the service is not running.
+var options = CommandLine.Parse(args);
+switch (options.Command)
+{
+    case CliCommand.Help:
+        if (options.Error is not null)
+        {
+            Console.Error.WriteLine(options.Error);
+            Console.Error.WriteLine();
+            Console.Error.WriteLine(CommandLine.Usage);
+            return 2;
+        }
+
+        Console.WriteLine(CommandLine.Usage);
+        return 0;
+
+    case CliCommand.Version:
+        Console.WriteLine(ApiHandler.ProductVersion);
+        return 0;
+}
+
+var request = options.Command switch
+{
+    CliCommand.Status => new ApiRequest(ApiCommands.Status),
+    CliCommand.Inspect => new ApiRequest(ApiCommands.Inspect, options.Pid),
+    _ => new ApiRequest(ApiCommands.List),
+};
+
+ApiResponse response;
+if (options.Local)
+{
+    response = Local.Answer(request);
+}
+else
+{
+    using var client = CrioIceClient.TryConnect();
+    if (client is null)
+    {
+        Console.Error.WriteLine("The CrioIce service is not running. Start it, or add --local to inspect directly with your own rights.");
+        return 3;
+    }
+
+    try
+    {
+        response = client.Send(request);
+    }
+    catch (IOException ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
+}
+
+if (response.Processes is { } all && (options.UnsafeOnly || options.Verdict is not null))
+{
+    response = response with
+    {
+        Processes = [.. all.Where(p =>
+            (!options.UnsafeOnly || !Classification.IsSafeSource(p.Verdict))
+            && (options.Verdict is null || p.Verdict == options.Verdict))],
+    };
+}
+
+if (options.Json)
+{
+    Console.WriteLine(ApiJson.SerializeIndented(response));
+    return response.Ok ? 0 : 1;
+}
+
+if (!response.Ok)
+{
+    Console.Error.WriteLine(response.Error ?? "The request failed.");
+    return 1;
+}
+
+if (response.Status is { } status)
+{
+    Output.Status(status, options.Local);
+}
+else if (response.Process is { } process)
+{
+    Output.Details(process);
+}
+else if (response.Processes is { } processes)
+{
+    Output.Table(processes);
+}
+
+return 0;
+
+/// <summary>Answers a request by inspecting this PC directly, with the rights of whoever runs the tool.</summary>
+internal static class Local
+{
+    public static ApiResponse Answer(ApiRequest request)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var elevated = identity.IsSystem || new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        var inventory = new ProcessInventory(
+            new WindowsProcessSource(),
+            new FileInspector(new AuthenticodeSignatures()),
+            new LocationClassifier(KnownFolders.Current()),
+            new TrustClassifier(TrustedPublishers.Default, fullRights: elevated));
+        var store = new InventoryStore();
+        store.Set(inventory.Build(DateTime.UtcNow));
+        return new ApiHandler(store).Handle(request, new ApiClient(elevated, identity.User?.Value));
+    }
+}
+
+/// <summary>Prints answers for people.</summary>
+internal static class Output
+{
+    public static void Status(ServiceStatus status, bool local)
+    {
+        Console.WriteLine(local ? "CrioIce (direct inspection, no service)" : "CrioIce service: running");
+        Console.WriteLine($"  Version       {status.Version}");
+        if (!local)
+        {
+            Console.WriteLine($"  Started       {status.StartedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
+        }
+
+        Console.WriteLine(status.LastScanUtc is { } scan
+            ? $"  Last pass     {scan.ToLocalTime():yyyy-MM-dd HH:mm:ss} ({status.ScanMs} ms)"
+            : "  Last pass     not finished yet");
+        Console.WriteLine($"  Processes     {status.Total}");
+        foreach (var verdict in Enum.GetValues<Verdict>())
+        {
+            if (status.Counts.TryGetValue(verdict.ToString(), out var count) && count > 0)
+            {
+                Write(verdict, $"  {CommandLine.Label(verdict),-26}{count}");
+            }
+        }
+
+        if (status.NotInspected > 0)
+        {
+            Console.WriteLine($"  {CommandLine.Label(null),-26}{status.NotInspected}");
+        }
+    }
+
+    public static void Table(IReadOnlyList<ProcessRecord> processes)
+    {
+        Console.WriteLine($"{"Verdict",-26} {"PID",7}  {"Name",-28} {"Publisher",-30} Path");
+        foreach (var p in processes.OrderByDescending(x => Rank(x.Verdict)).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var publisher = p.Signature is { IsValid: true, Signer: { } signer } ? signer : string.Empty;
+            Write(p.Verdict, $"{CommandLine.Label(p.Verdict),-26} {p.Pid,7}  {Fit(p.Name, 28),-28} {Fit(publisher, 30),-30} {Printable(p.Path ?? string.Empty)}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"{processes.Count} processes.");
+    }
+
+    public static void Details(ProcessRecord p)
+    {
+        Write(p.Verdict, $"{p.Name} (PID {p.Pid}): {CommandLine.Label(p.Verdict)}");
+        foreach (var reason in p.Reasons)
+        {
+            Console.WriteLine($"  - {reason.Text}");
+        }
+
+        Console.WriteLine();
+        Row("Path", p.Path);
+        Row("Command line", p.CommandLine);
+        Row("Parent PID", p.ParentPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Row("User", p.User ?? p.UserSid);
+        Row("Session", p.SessionId?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Row("Integrity", p.Integrity == IntegrityLevel.Unknown ? null : p.Integrity.ToString());
+        Row("Elevated", p.Elevated is { } elevated ? (elevated ? "yes" : "no") : null);
+        Row("Started", p.StartUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+        Row("Location", p.Location == LocationClass.Unknown ? null : p.Location.ToString());
+        if (p.File is { } file)
+        {
+            Row("SHA-256", file.Sha256);
+            Row("Size", file.Exists ? $"{file.Size:N0} bytes" : null);
+            Row("Company", file.Company);
+            Row("Product", file.Product);
+            Row("File version", file.FileVersion);
+            Row("Original name", file.OriginalFileName);
+        }
+
+        if (p.Signature is { } signature)
+        {
+            Row("Signature", signature.Kind == SignatureKind.None ? signature.State.ToString() : $"{signature.State} ({signature.Kind})");
+            Row("Signer", signature.Signer);
+            Row("Issuer", signature.Issuer);
+            Row("Certificate", signature.Thumbprint);
+            Row("Catalog", signature.CatalogFile);
+        }
+
+        if (p.Zone is { } zone)
+        {
+            Row("Web zone", zone.ZoneId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Row("Downloaded from", zone.HostUrl);
+        }
+    }
+
+    private static void Row(string label, string? value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            Console.WriteLine($"  {label,-16}{Printable(value)}");
+        }
+    }
+
+    /// <summary>Paths, command lines and version texts come from other programs: no control characters reach the console.</summary>
+    private static string Printable(string value) =>
+        value.Any(char.IsControl) ? string.Concat(value.Select(c => char.IsControl(c) ? ' ' : c)) : value;
+
+    private static string Fit(string value, int width)
+    {
+        var text = Printable(value);
+        return text.Length <= width ? text : string.Concat(text.AsSpan(0, width - 1), "~");
+    }
+
+    private static int Rank(Verdict? verdict) => verdict is { } v ? (int)v : 2;
+
+    private static void Write(Verdict? verdict, string line)
+    {
+        if (Console.IsOutputRedirected)
+        {
+            Console.WriteLine(line);
+            return;
+        }
+
+        var before = Console.ForegroundColor;
+        Console.ForegroundColor = verdict switch
+        {
+            Verdict.System => ConsoleColor.Cyan,
+            Verdict.Trusted => ConsoleColor.Blue,
+            Verdict.Unsigned => ConsoleColor.Yellow,
+            Verdict.Suspicious => ConsoleColor.DarkYellow,
+            Verdict.Malicious => ConsoleColor.Red,
+            _ => ConsoleColor.Gray,
+        };
+        Console.WriteLine(line);
+        Console.ForegroundColor = before;
+    }
+}
