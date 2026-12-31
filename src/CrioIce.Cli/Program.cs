@@ -99,10 +99,10 @@ internal static class Local
 {
     public static ApiResponse Answer(ApiRequest request)
     {
-        var (inventory, client) = LocalInspection.Create();
+        var (inventory, client, threats) = LocalInspection.Create();
         var store = new InventoryStore();
         store.Set(inventory.Build(DateTime.UtcNow));
-        return new ApiHandler(store).Handle(request, client);
+        return new ApiHandler(store, threats).Handle(request, client);
     }
 }
 
@@ -134,6 +134,10 @@ internal static class Output
         {
             Console.WriteLine($"  {CommandLine.Label(null),-26}{status.NotInspected}");
         }
+
+        Console.WriteLine(status.ThreatData is { } data
+            ? $"  Threat data   version {data.Version} of {data.BuiltUtc.ToLocalTime():yyyy-MM-dd} ({data.MalwareHashes:N0} malware files, {data.BadSigners:N0} signers, {data.VulnerableDrivers:N0} drivers)"
+            : $"  Threat data   none: {status.ThreatDataState ?? "known malware is not recognised"}");
     }
 
     public static void Table(IReadOnlyList<ProcessRecord> processes)

@@ -13,4 +13,9 @@
     <InternalsVisibleTo Include="CrioIce.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- CrioSoft's public key for threat-data packages. PCs verify with it; the private key stays offline. -->
+    <EmbeddedResource Include="ThreatDataPublicKey.pem" LogicalName="ThreatDataPublicKey.pem" />
+  </ItemGroup>
+
 </Project>

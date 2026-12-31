@@ -6,7 +6,8 @@ namespace CrioIce.Core.Api;
 /// Answers API requests from the newest inventory. Pure logic, unit-tested: it touches neither
 /// the pipe nor Windows.
 /// </summary>
-public sealed class ApiHandler(InventoryStore store)
+/// <param name="threats">The threat data in use, reported with the status; null when there is none to report.</param>
+public sealed class ApiHandler(InventoryStore store, ThreatDataStore? threats = null)
 {
     public static string ProductVersion { get; } =
         typeof(ApiHandler).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -21,7 +22,7 @@ public sealed class ApiHandler(InventoryStore store)
         switch (request.Command)
         {
             case ApiCommands.Status:
-                return new ApiResponse(true, Status: StatusOf(inventory, store.StartedUtc));
+                return new ApiResponse(true, Status: StatusOf(inventory, store.StartedUtc, threats));
 
             case ApiCommands.List:
                 return new ApiResponse(true, Processes: [.. inventory.Processes.Select(p => Redact(p, client))]);
@@ -42,7 +43,7 @@ public sealed class ApiHandler(InventoryStore store)
         }
     }
 
-    public static ServiceStatus StatusOf(Inventory inventory, DateTime startedUtc)
+    public static ServiceStatus StatusOf(Inventory inventory, DateTime startedUtc, ThreatDataStore? threats = null)
     {
         ArgumentNullException.ThrowIfNull(inventory);
         return new ServiceStatus(
@@ -52,7 +53,9 @@ public sealed class ApiHandler(InventoryStore store)
             inventory.DurationMs,
             inventory.Processes.Count,
             inventory.NotInspected,
-            inventory.Counts());
+            inventory.Counts(),
+            threats is { Current.IsEmpty: false } ? threats.Current.Info : null,
+            threats?.State);
     }
 
     /// <summary>

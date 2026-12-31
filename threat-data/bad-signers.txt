@@ -1,0 +1,1 @@
+# Code-signing certificates known to sign malware, by SHA-1 thumbprint. Format: <thumbprint> <name>

@@ -55,6 +55,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # The data tool end to end, with a throwaway key: make a key pair, build the package, verify it.
+      - name: Build a threat-data package
+        shell: pwsh
+        run: |
+          $tool = "tools/CrioIce.DataTool/bin/Release/net10.0-windows/crioice-data.exe"
+          & $tool keygen --private out/ci.private.pem --public out/ci.public.pem
+          if ($LASTEXITCODE -ne 0) { throw "keygen failed" }
+          & $tool build --in threat-data --key out/ci.private.pem --out out/threat-data.bin
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+          & $tool info --in out/threat-data.bin --key out/ci.public.pem
+          if ($LASTEXITCODE -ne 0) { throw "info failed" }
+
       # The command line inspecting the runner itself: a look at real verdicts in the log.
       - name: Inventory of the runner
         shell: pwsh

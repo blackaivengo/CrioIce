@@ -24,7 +24,9 @@ public sealed record ServiceStatus(
     int ScanMs,
     int Total,
     int NotInspected,
-    IReadOnlyDictionary<string, int> Counts);
+    IReadOnlyDictionary<string, int> Counts,
+    ThreatDataInfo? ThreatData = null,
+    string? ThreatDataState = null);
 
 /// <summary>A response: one line of JSON.</summary>
 public sealed record ApiResponse(
