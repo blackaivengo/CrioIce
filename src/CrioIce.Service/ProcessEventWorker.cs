@@ -10,7 +10,7 @@ namespace CrioIce.Service;
 /// Windows refuses the event session, the pass still sees everything that runs long enough.
 /// </summary>
 internal sealed partial class ProcessEventWorker(
-    ILogger<ProcessEventWorker> logger, WindowsProcessSource source, ProcessInventory inventory, InventoryStore store, AlertStore alerts) : BackgroundService
+    ILogger<ProcessEventWorker> logger, WindowsProcessSource source, ProcessInventory inventory, InventoryStore store, AlertStore alerts, Responder responder) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -69,11 +69,14 @@ internal sealed partial class ProcessEventWorker(
             parent = inventory.Describe(rawParent);   // the parent is new too
         }
 
-        var scored = ProcessInventory.Score(record, parent, now);
-        foreach (var alert in alerts.Consider(new[] { scored }, now))
+        ProcessRecord[] judged = [inventory.Judge(record, parent, now)];
+        var raised = alerts.Consider(judged, now);
+        foreach (var alert in raised)
         {
             LogAlert(logger, alert.Title, alert.Path ?? string.Empty, alert.Risk);
         }
+
+        responder.Handle(raised, judged);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Watching process starts as they happen.")]

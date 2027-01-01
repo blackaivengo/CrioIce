@@ -8,8 +8,9 @@ CrioIce is the "ice" to [CrioFire Private Firewall](https://github.com/blackaive
 "fire": a separate product on the same stack (C#, .NET 10, x64 and ARM64, Windows 10 and later,
 Windows Server included).
 
-> **Status: phase 4 of 6, in development.** CrioIce reads and judges, and you can end a process
-> from the app. It does not block or quarantine by itself yet, and its threat data is only starting. Do not rely on it as
+> **Status: phase 5 of 6, in development.** CrioIce reads, judges and alerts, and an administrator can
+> suspend, end, quarantine, allow and block from the command line. By default it does nothing by itself
+> (`Response:Mode` is `Monitor`), and its threat data is only starting. Do not rely on it as
 > protection. See [the roadmap](#roadmap).
 
 ## What it does so far
@@ -45,6 +46,20 @@ crioice inspect <pid>          Everything known about one process, with the reas
 crioice drivers                Every running kernel driver
 crioice drivers --flagged      Only drivers that are vulnerable, malicious or not signed
 crioice alerts                 What CrioIce has alerted on, newest first
+crioice held                   Processes CrioIce suspended that wait for a decision
+crioice quarantined            Files in quarantine
+crioice decisions              Programs allowed or blocked on this PC
+
+# From an administrator prompt (these change something and need the service):
+crioice suspend <pid>          Freeze a process until it is resumed or ended
+crioice resume <pid>
+crioice end <pid>
+crioice quarantine <pid>       End every process running that file, move the file to quarantine
+crioice restore <id>           Put a quarantined file back where it was
+crioice delete-quarantined <id>
+crioice allow <pid | sha256>   Never alert on this exact program file
+crioice block <pid | sha256>   End this program whenever it starts
+crioice unlist <sha256>        Remove an allow or block decision
 ```
 
 Add `--json` for scripts. Add `--local` to inspect directly with your own rights instead of
@@ -129,9 +144,12 @@ ordinary user the command lines of other accounts' processes (Windows does not e
 3. **Threat data** (done): signed threat-data package, known-malware hashes and signers, vulnerable-driver check.
 4. **Behaviour** (this phase): the service sees every process the moment it starts, scores it against
    heuristic rules (where it runs from, what it claims to be, who started it, what it was told to do),
-   judges it Suspicious from 30 points and raises an alert. Still to come in this phase: a learning
-   period, and tuning the points against real PCs.
-5. **Response**: suspend, terminate, quarantine, block and allow; tamper protection; the link with CrioFire.
+   judges it Suspicious from 30 points and raises an alert. Still to come: a learning period, and
+   tuning the points against real PCs.
+5. **Response** (this phase): suspend, resume, end and quarantine; allow and block lists by SHA-256;
+   three response modes (`Monitor`, `Balanced`, `Strict`, set with `Response:Mode` in the service's
+   `appsettings.json`); a data folder only SYSTEM and administrators can write. Still to come in this
+   phase: the same actions in the app, protection of the service itself, and the link with CrioFire.
 6. **Ship**: vulnerable-software check, reports, localization, installer, security audit, signed alpha.
 
 ## License
