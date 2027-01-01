@@ -137,8 +137,11 @@ internal sealed class AlertRow(Alert alert)
 
     public string Why { get; } = alert.Details.Count > 0 ? alert.Details[0] : string.Empty;
 
+    /// <summary>What CrioIce did about it by itself.</summary>
+    public string Action { get; } = alert.Action ?? "Alerted";
+
     /// <summary>Every reason, one per line, for the tooltip.</summary>
-    public string Everything { get; } = string.Join(Environment.NewLine, alert.Details);
+    public string Everything { get; } = string.Join(Environment.NewLine, alert.Action is null ? alert.Details : [.. alert.Details, alert.Action]);
 
     public string VerdictLabel { get; } = alert.Severity switch
     {

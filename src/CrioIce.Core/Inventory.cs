@@ -35,6 +35,13 @@ public sealed record ProcessRecord(
     /// <summary>The sum of the rules' points: its risk score.</summary>
     public int Risk { get; init; }
 
+    /// <summary>
+    /// What the program file itself was judged, when the rules or an administrator's decision
+    /// changed the verdict; null when the verdict is the file's own. It tells "PowerShell, asked to
+    /// do something suspicious" (the file is Windows' own) from a file nobody vouches for.
+    /// </summary>
+    public Verdict? FileVerdict { get; init; }
+
     public static string KeyOf(int pid, DateTime? startUtc) =>
         string.Create(CultureInfo.InvariantCulture, $"{pid}-{startUtc?.Ticks ?? 0}");
 }
@@ -55,7 +62,7 @@ public sealed record Inventory(IReadOnlyList<ProcessRecord> Processes, DateTime 
 }
 
 /// <summary>Builds an inventory: lists the processes, inspects each program file once, and classifies.</summary>
-public sealed class ProcessInventory(IProcessSource source, IFileInspector files, LocationClassifier locations, TrustClassifier classifier)
+public sealed class ProcessInventory(IProcessSource source, IFileInspector files, LocationClassifier locations, TrustClassifier classifier, DecisionStore? decisions = null)
 {
     public Inventory Build(DateTime nowUtc)
     {
@@ -75,10 +82,22 @@ public sealed class ProcessInventory(IProcessSource source, IFileInspector files
 
         for (var i = 0; i < records.Count; i++)
         {
-            records[i] = Score(records[i], ProcessTree.ParentOf(records[i], byPid), nowUtc);
+            records[i] = Judge(records[i], ProcessTree.ParentOf(records[i], byPid), nowUtc);
         }
 
         return new Inventory(records, nowUtc, (int)watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// The final word on a described process: an administrator's decision about its file (allowed
+    /// or blocked on this PC) when there is one, otherwise the heuristic rules.
+    /// </summary>
+    public ProcessRecord Judge(ProcessRecord process, ProcessRecord? parent, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        return decisions?.Find(process.File?.Sha256) is { } decision
+            ? DecisionStore.Apply(process, decision)
+            : Score(process, parent, nowUtc);
     }
 
     /// <summary>
@@ -101,6 +120,7 @@ public sealed class ProcessInventory(IProcessSource source, IFileInspector files
             Hits = hits,
             Risk = risk,
             Verdict = verdict,
+            FileVerdict = verdict == process.Verdict ? null : process.Verdict,
             Reasons = verdict == process.Verdict
                 ? process.Reasons
                 : [.. hits.OrderByDescending(h => h.Points).Select(h => new Reason(h.Rule, h.Text)), .. process.Reasons],

@@ -28,6 +28,7 @@ public enum AlertKind
 /// after the process has ended. An alert carries no command line: alerts are shown to every user
 /// of the PC, and command lines can hold secrets.
 /// </summary>
+/// <param name="Action">What CrioIce did about it by itself, in a sentence; null when it only alerted.</param>
 /// <param name="Subject">What identifies the subject: a process's key, or a driver file's SHA-256.</param>
 public sealed record Alert(
     long Id,
@@ -41,7 +42,8 @@ public sealed record Alert(
     string? Path,
     string? Sha256,
     int Risk,
-    IReadOnlyList<string> Details);
+    IReadOnlyList<string> Details,
+    string? Action = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(List<Alert>))]
@@ -133,6 +135,24 @@ public sealed class AlertStore(string? file = null)
         }
 
         return Publish(raised);
+    }
+
+    /// <summary>Notes on an alert what CrioIce did about it.</summary>
+    public void SetAction(long id, string action)
+    {
+        lock (_gate)
+        {
+            Load();
+            var at = _alerts.FindIndex(a => a.Id == id);
+            if (at < 0)
+            {
+                return;
+            }
+
+            _alerts[at] = _alerts[at] with { Action = action };
+        }
+
+        Save();
     }
 
     private void Add(List<Alert> raised, Alert alert)

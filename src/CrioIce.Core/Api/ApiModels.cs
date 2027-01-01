@@ -4,7 +4,10 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace CrioIce.Core.Api;
 
-/// <summary>The commands of the local API. Phase 1 only reads; nothing here changes the PC.</summary>
+/// <summary>
+/// The commands of the local API. Anyone on this PC may use the ones that read; the ones that
+/// change something (<see cref="IsWrite"/>) are for elevated administrators only.
+/// </summary>
 public static class ApiCommands
 {
     public const string Status = "status";
@@ -12,11 +15,30 @@ public static class ApiCommands
     public const string Inspect = "inspect";
     public const string Drivers = "drivers";
     public const string Alerts = "alerts";
+    public const string Held = "held";
+    public const string Quarantined = "quarantined";
+    public const string Decisions = "decisions";
+
+    public const string Suspend = "suspend";
+    public const string Resume = "resume";
+    public const string End = "end";
+    public const string Quarantine = "quarantine";
+    public const string Restore = "restore";
+    public const string DeleteQuarantined = "deleteQuarantined";
+    public const string Allow = "allow";
+    public const string Block = "block";
+    public const string Unlist = "unlist";
+
+    /// <summary>Whether a command changes something on this PC.</summary>
+    public static bool IsWrite(string? command) =>
+        command is Suspend or Resume or End or Quarantine or Restore or DeleteQuarantined or Allow or Block or Unlist;
 }
 
 /// <summary>A request: one line of JSON.</summary>
-/// <param name="Pid">For "inspect": the process to describe.</param>
-public sealed record ApiRequest(string Command, int? Pid = null);
+/// <param name="Pid">The process meant: for inspect, suspend, resume, end, quarantine, allow and block.</param>
+/// <param name="Id">For restore and deleteQuarantined: the quarantined file's ID.</param>
+/// <param name="Sha256">For allow, block and unlist: a program file by its SHA-256, when it is not running.</param>
+public sealed record ApiRequest(string Command, int? Pid = null, string? Id = null, string? Sha256 = null);
 
 /// <summary>How the service is doing and what the last pass found.</summary>
 public sealed record ServiceStatus(
@@ -32,7 +54,10 @@ public sealed record ServiceStatus(
     int Drivers = 0,
     int FlaggedDrivers = 0,
     int Alerts = 0,
-    string? LiveEvents = null);
+    string? LiveEvents = null,
+    string? Mode = null,
+    int Held = 0,
+    int Quarantined = 0);
 
 /// <summary>A response: one line of JSON.</summary>
 public sealed record ApiResponse(
@@ -42,7 +67,10 @@ public sealed record ApiResponse(
     IReadOnlyList<ProcessRecord>? Processes = null,
     ProcessRecord? Process = null,
     IReadOnlyList<DriverRecord>? Drivers = null,
-    IReadOnlyList<Alert>? Alerts = null)
+    IReadOnlyList<Alert>? Alerts = null,
+    string? Message = null,
+    IReadOnlyList<QuarantinedFile>? Quarantined = null,
+    IReadOnlyList<Decision>? Decisions = null)
 {
     public static ApiResponse Failure(string error) => new(false, error);
 }

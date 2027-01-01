@@ -41,6 +41,13 @@
                   </DataTemplate>
                 </GridViewColumn.CellTemplate>
               </GridViewColumn>
+              <GridViewColumn Header="WHAT CRIOICE DID" Width="300">
+                <GridViewColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Action}" Foreground="{DynamicResource Text2Brush}" ToolTip="{Binding Action}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </GridViewColumn.CellTemplate>
+              </GridViewColumn>
               <GridViewColumn Header="FILE" Width="460">
                 <GridViewColumn.CellTemplate>
                   <DataTemplate>

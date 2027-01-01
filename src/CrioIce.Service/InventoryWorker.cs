@@ -7,7 +7,7 @@ namespace CrioIce.Service;
 /// adds real-time process events (ETW), and this pass stays as the ground truth they are checked
 /// against. Program files are inspected once and remembered, so a pass after the first is cheap.
 /// </summary>
-internal sealed partial class InventoryWorker(ILogger<InventoryWorker> logger, ProcessInventory inventory, InventoryStore store, AlertStore alerts) : BackgroundService
+internal sealed partial class InventoryWorker(ILogger<InventoryWorker> logger, ProcessInventory inventory, InventoryStore store, AlertStore alerts, Responder responder) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
 
@@ -21,10 +21,14 @@ internal sealed partial class InventoryWorker(ILogger<InventoryWorker> logger, P
             {
                 var result = inventory.Build(DateTime.UtcNow);
                 store.Set(result);
-                foreach (var alert in alerts.Consider(result.Processes, result.TakenUtc))
+                responder.Forget(result);
+                var raised = alerts.Consider(result.Processes, result.TakenUtc);
+                foreach (var alert in raised)
                 {
                     LogAlert(logger, alert.Title, alert.Path ?? string.Empty, alert.Risk);
                 }
+
+                responder.Handle(raised, result.Processes);
 
                 if (first)
                 {

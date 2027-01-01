@@ -11,6 +11,20 @@ internal static unsafe partial class Native
     public const uint Th32csSnapProcess = 0x00000002;
     public const uint ProcessQueryLimitedInformation = 0x1000;
     public const uint ProcessTerminate = 0x0001;
+    public const uint ProcessSuspendResume = 0x0800;
+
+    public const uint GenericRead = 0x80000000;
+    public const uint Delete = 0x00010000;
+    public const uint FileShareRead = 0x1;
+    public const uint FileShareDelete = 0x4;
+    public const uint OpenExisting = 3;
+
+    /// <summary>Open the link itself, never what it points to.</summary>
+    public const uint FileFlagOpenReparsePoint = 0x00200000;
+    public const uint FileFlagSequentialScan = 0x08000000;
+
+    /// <summary>FILE_INFO_BY_HANDLE_CLASS FileDispositionInfo: a BOOLEAN, delete the file when its last handle closes.</summary>
+    public const int FileDispositionInfo = 4;
     public const uint TokenQuery = 0x0008;
 
     /// <summary>TOKEN_INFORMATION_CLASS values.</summary>
@@ -131,6 +145,29 @@ internal static unsafe partial class Native
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetTokenInformation(nint token, int informationClass, void* information, uint length, uint* returnLength);
+
+    /// <summary>Returns an NTSTATUS: zero or positive on success. Suspends every thread of the process.</summary>
+    [LibraryImport("ntdll.dll")]
+    public static partial int NtSuspendProcess(nint process);
+
+    /// <summary>Returns an NTSTATUS: zero or positive on success.</summary>
+    [LibraryImport("ntdll.dll")]
+    public static partial int NtResumeProcess(nint process);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial nint CreateFileW(char* name, uint access, uint share, void* security, uint disposition, uint flags, nint template);
+
+    /// <summary>Returns the length written, zero on failure, or the length needed when the buffer is too small.</summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial uint GetFinalPathNameByHandleW(nint file, char* path, uint length, uint flags);
+
+    /// <summary>Returns the length written, zero on failure, or the length needed when the buffer is too small.</summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial uint GetLongPathNameW(char* shortPath, char* longPath, uint length);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetFileInformationByHandle(nint file, int informationClass, void* information, uint size);
 
     /// <summary>Returns an NTSTATUS: zero or positive on success.</summary>
     [LibraryImport("ntdll.dll")]

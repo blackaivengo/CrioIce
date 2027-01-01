@@ -13,6 +13,18 @@ public enum CliCommand
     Inspect,
     Drivers,
     Alerts,
+    Held,
+    Quarantined,
+    Decisions,
+    Suspend,
+    Resume,
+    End,
+    Quarantine,
+    Restore,
+    DeleteQuarantined,
+    Allow,
+    Block,
+    Unlist,
 }
 
 /// <summary>A parsed command line.</summary>
@@ -26,7 +38,9 @@ public sealed record CliOptions(
     bool UnsafeOnly = false,
     Verdict? Verdict = null,
     int? Pid = null,
-    string? Error = null);
+    string? Error = null,
+    string? Id = null,
+    string? Sha256 = null);
 
 /// <summary>Parses crioice.exe's arguments. Pure logic, unit-tested.</summary>
 public static class CommandLine
@@ -44,7 +58,22 @@ public static class CommandLine
           crioice drivers                Every running kernel driver
           crioice drivers --flagged      Only drivers that are vulnerable, malicious or not signed
           crioice alerts                 What CrioIce has alerted on, newest first
+          crioice held                   Processes CrioIce suspended that wait for a decision
+          crioice quarantined            Files in quarantine
+          crioice decisions              Programs allowed or blocked on this PC
           crioice version
+
+        Changes (from an administrator prompt; they need the service):
+          crioice suspend <pid>          Freeze a process until it is resumed or ended
+          crioice resume <pid>
+          crioice end <pid>              End a process
+          crioice quarantine <pid>       End every process running that file and move the file
+                                         to quarantine
+          crioice restore <id>           Put a quarantined file back where it was
+          crioice delete-quarantined <id>
+          crioice allow <pid | sha256>   Never alert on this exact program file
+          crioice block <pid | sha256>   End this program whenever it starts
+          crioice unlist <sha256>        Remove an allow or block decision
 
         Options:
           --json    Print JSON, for scripts
@@ -82,6 +111,42 @@ public static class CommandLine
             case "alerts":
                 command = CliCommand.Alerts;
                 break;
+            case "held":
+                command = CliCommand.Held;
+                break;
+            case "quarantined":
+                command = CliCommand.Quarantined;
+                break;
+            case "decisions":
+                command = CliCommand.Decisions;
+                break;
+            case "suspend":
+                command = CliCommand.Suspend;
+                break;
+            case "resume":
+                command = CliCommand.Resume;
+                break;
+            case "end":
+                command = CliCommand.End;
+                break;
+            case "quarantine":
+                command = CliCommand.Quarantine;
+                break;
+            case "restore":
+                command = CliCommand.Restore;
+                break;
+            case "delete-quarantined":
+                command = CliCommand.DeleteQuarantined;
+                break;
+            case "allow":
+                command = CliCommand.Allow;
+                break;
+            case "block":
+                command = CliCommand.Block;
+                break;
+            case "unlist":
+                command = CliCommand.Unlist;
+                break;
             default:
                 return Fail($"Unknown command '{args[0]}'.");
         }
@@ -113,10 +178,22 @@ public static class CommandLine
                     options = options with { Verdict = verdict };
                     break;
                 default:
-                    if (command == CliCommand.Inspect && options.Pid is null
-                        && int.TryParse(arg, NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
+                    var hasTarget = options.Pid is not null || options.Id is not null || options.Sha256 is not null;
+                    if (!hasTarget && TakesSha256(command) && DecisionStore.IsSha256(arg))
+                    {
+                        options = options with { Sha256 = arg };
+                        break;
+                    }
+
+                    if (!hasTarget && TakesPid(command) && int.TryParse(arg, NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
                     {
                         options = options with { Pid = pid };
+                        break;
+                    }
+
+                    if (!hasTarget && command is CliCommand.Restore or CliCommand.DeleteQuarantined && arg.Length == 12 && arg.All(char.IsAsciiHexDigit))
+                    {
+                        options = options with { Id = arg };
                         break;
                     }
 
@@ -124,10 +201,32 @@ public static class CommandLine
             }
         }
 
-        return command == CliCommand.Inspect && options.Pid is null
-            ? Fail("inspect needs a process ID, for example: crioice inspect 1234")
-            : options;
+        if (options.Local && IsChange(command))
+        {
+            return Fail("Changes go through the service; --local cannot be used with them.");
+        }
+
+        var word = args[0].ToLowerInvariant();
+        return command switch
+        {
+            CliCommand.Inspect or CliCommand.Suspend or CliCommand.Resume or CliCommand.End or CliCommand.Quarantine when options.Pid is null
+                => Fail($"{word} needs a process ID, for example: crioice {word} 1234"),
+            CliCommand.Allow or CliCommand.Block when options.Pid is null && options.Sha256 is null
+                => Fail($"{word} needs a process ID or a file's SHA-256 (64 hexadecimal digits)."),
+            CliCommand.Unlist when options.Sha256 is null => Fail("unlist needs the file's SHA-256 (see: crioice decisions)."),
+            CliCommand.Restore or CliCommand.DeleteQuarantined when options.Id is null
+                => Fail($"{word} needs the quarantined file's ID (see: crioice quarantined)."),
+            _ => options,
+        };
     }
+
+    /// <summary>Whether the command changes something on this PC (and so needs the service and an administrator).</summary>
+    public static bool IsChange(CliCommand command) => command >= CliCommand.Suspend;
+
+    private static bool TakesPid(CliCommand command) =>
+        command is CliCommand.Inspect or CliCommand.Suspend or CliCommand.Resume or CliCommand.End or CliCommand.Quarantine or CliCommand.Allow or CliCommand.Block;
+
+    private static bool TakesSha256(CliCommand command) => command is CliCommand.Allow or CliCommand.Block or CliCommand.Unlist;
 
     public static Verdict? ParseVerdict(string text) => text?.ToLowerInvariant() switch
     {

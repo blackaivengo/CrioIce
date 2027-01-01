@@ -31,6 +31,18 @@ var request = options.Command switch
     CliCommand.Inspect => new ApiRequest(ApiCommands.Inspect, options.Pid),
     CliCommand.Drivers => new ApiRequest(ApiCommands.Drivers),
     CliCommand.Alerts => new ApiRequest(ApiCommands.Alerts),
+    CliCommand.Held => new ApiRequest(ApiCommands.Held),
+    CliCommand.Quarantined => new ApiRequest(ApiCommands.Quarantined),
+    CliCommand.Decisions => new ApiRequest(ApiCommands.Decisions),
+    CliCommand.Suspend => new ApiRequest(ApiCommands.Suspend, options.Pid),
+    CliCommand.Resume => new ApiRequest(ApiCommands.Resume, options.Pid),
+    CliCommand.End => new ApiRequest(ApiCommands.End, options.Pid),
+    CliCommand.Quarantine => new ApiRequest(ApiCommands.Quarantine, options.Pid),
+    CliCommand.Restore => new ApiRequest(ApiCommands.Restore, Id: options.Id),
+    CliCommand.DeleteQuarantined => new ApiRequest(ApiCommands.DeleteQuarantined, Id: options.Id),
+    CliCommand.Allow => new ApiRequest(ApiCommands.Allow, options.Pid, Sha256: options.Sha256),
+    CliCommand.Block => new ApiRequest(ApiCommands.Block, options.Pid, Sha256: options.Sha256),
+    CliCommand.Unlist => new ApiRequest(ApiCommands.Unlist, Sha256: options.Sha256),
     _ => new ApiRequest(ApiCommands.List),
 };
 
@@ -86,7 +98,19 @@ if (!response.Ok)
     return 1;
 }
 
-if (response.Status is { } status)
+if (response.Message is { } message)
+{
+    Console.WriteLine(message);
+}
+else if (response.Quarantined is { } quarantined)
+{
+    Output.Quarantined(quarantined);
+}
+else if (response.Decisions is { } decisions)
+{
+    Output.Decisions(decisions);
+}
+else if (response.Status is { } status)
 {
     Output.Status(status, options.Local);
 }
@@ -162,6 +186,8 @@ internal static class Output
         {
             Console.WriteLine($"  Live events   {status.LiveEvents ?? "starting"}");
             Console.WriteLine($"  Alerts        {status.Alerts}{(status.Alerts > 0 ? " (see: crioice alerts)" : string.Empty)}");
+            Console.WriteLine($"  Response      {status.Mode ?? "Monitor"}{(status.Held > 0 ? $", {status.Held} suspended and waiting (see: crioice held)" : string.Empty)}");
+            Console.WriteLine($"  Quarantine    {status.Quarantined} files");
         }
 
         Console.WriteLine(status.FlaggedDrivers > 0
@@ -185,6 +211,40 @@ internal static class Output
         Console.WriteLine($"{processes.Count} processes.");
     }
 
+    public static void Quarantined(IReadOnlyList<QuarantinedFile> files)
+    {
+        if (files.Count == 0)
+        {
+            Console.WriteLine("The quarantine is empty.");
+            return;
+        }
+
+        foreach (var f in files)
+        {
+            Console.WriteLine($"{f.Id}  {f.WhenUtc.ToLocalTime():yyyy-MM-dd HH:mm}  {Printable(f.OriginalPath)}");
+            Console.WriteLine($"    {Printable(f.Reason)}");
+            Console.WriteLine($"    SHA-256 {f.Sha256}, {f.Size:N0} bytes");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"{files.Count} files. Restore one with: crioice restore <id>");
+    }
+
+    public static void Decisions(IReadOnlyList<Decision> decisions)
+    {
+        if (decisions.Count == 0)
+        {
+            Console.WriteLine("No program is allowed or blocked on this PC.");
+            return;
+        }
+
+        foreach (var d in decisions)
+        {
+            Console.WriteLine($"{(d.Kind == DecisionKind.Allow ? "Allowed" : "Blocked"),-8} {d.MadeUtc.ToLocalTime():yyyy-MM-dd HH:mm}  {Printable(d.Name)}  {Printable(d.Path ?? string.Empty)}");
+            Console.WriteLine($"    SHA-256 {d.Sha256}");
+        }
+    }
+
     public static void Alerts(IReadOnlyList<Alert> alerts)
     {
         if (alerts.Count == 0)
@@ -206,6 +266,11 @@ internal static class Output
             foreach (var detail in a.Details)
             {
                 Console.WriteLine($"    - {Printable(detail)}");
+            }
+
+            if (a.Action is not null)
+            {
+                Console.WriteLine($"    => {Printable(a.Action)}");
             }
         }
 

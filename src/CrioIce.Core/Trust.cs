@@ -41,6 +41,8 @@ public static class ReasonCodes
     public const string NoImage = "no-image";
     public const string FileMissing = "file-missing";
     public const string KnownMalware = "known-malware";
+    public const string BlockedHere = "blocked-here";
+    public const string AllowedHere = "allowed-here";
     public const string MalwareSigner = "malware-signer";
     public const string SignatureTampered = "signature-tampered";
     public const string SignatureRevoked = "signature-revoked";
