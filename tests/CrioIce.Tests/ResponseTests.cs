@@ -284,6 +284,7 @@ public sealed class ResponseTests
     [Fact]
     public void ARealProcessIsSuspendedResumedAndEnded()
     {
+        var marker = Path.Combine(Path.GetTempPath(), $"crioice-resumed-{Guid.NewGuid():N}.txt");
         using var child = Process.Start(new ProcessStartInfo("cmd.exe", "/k") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
         try
         {
@@ -291,14 +292,23 @@ public sealed class ResponseTests
             var control = new WindowsProcessControl(new ProcessTerminator());
 
             Assert.False(control.Suspend(record with { StartUtc = record.StartUtc!.Value.AddSeconds(-30) }).Ok);   // a reused ID is not touched
-            Assert.False(AllThreadsSuspended(child.Id));
 
             var suspended = control.Suspend(record);
             Assert.True(suspended.Ok, suspended.Message);
-            Assert.True(AllThreadsSuspended(child.Id));
+
+            // A suspended cmd does not carry out what it is told; it does the moment it is resumed.
+            child.StandardInput.WriteLine($"echo done> \"{marker}\"");
+            child.StandardInput.Flush();
+            Thread.Sleep(1500);
+            Assert.False(File.Exists(marker), "The process still ran while suspended.");
 
             Assert.True(control.Resume(record).Ok);
-            Assert.False(AllThreadsSuspended(child.Id));
+            for (var i = 0; i < 100 && !File.Exists(marker); i++)
+            {
+                Thread.Sleep(100);
+            }
+
+            Assert.True(File.Exists(marker), "The process did not run again after it was resumed.");
 
             Assert.True(control.End(record).Ok);
             Assert.True(child.WaitForExit(10_000));
@@ -310,14 +320,9 @@ public sealed class ResponseTests
             {
                 child.Kill();
             }
-        }
-    }
 
-    private static bool AllThreadsSuspended(int pid)
-    {
-        using var process = Process.GetProcessById(pid);
-        return process.Threads.Count > 0 && process.Threads.Cast<ProcessThread>().All(t =>
-            t.ThreadState == System.Diagnostics.ThreadState.Wait && t.WaitReason == ThreadWaitReason.Suspended);
+            File.Delete(marker);
+        }
     }
 
     private static string TempFolder()

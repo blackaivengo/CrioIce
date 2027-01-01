@@ -86,6 +86,7 @@ public static class ResponsePolicy
 }
 
 /// <summary>Acts on a running process. An interface so the logic around it is tested without touching any.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1716:Identifiers should not match keywords", Justification = "Named after the commands people type: resume, end.")]
 public interface IProcessControl
 {
     ActionResult Suspend(ProcessRecord process);
